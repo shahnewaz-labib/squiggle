@@ -175,6 +175,11 @@ input:focus, textarea:focus, select:focus { border-color: var(--ink); }
 .e-dead .f0 { left: 40px; top: -8px; animation: fxPop .7s infinite; } .e-dead .f1, .e-dead .f2 { left: 22px; top: 2px; font-size: 12px; color: #e8b100; animation: orbit 1.4s linear infinite; } .e-dead .f2 { animation-delay: -.7s; }
 #chatbox { position: relative; }
 #chatform { display: flex; gap: 6px; align-items: center; }
+.msgwrap { position: relative; flex: 1; min-width: 0; display: block; }
+.msgwrap #msg { padding-right: 52px; }
+#msgCount { position: absolute; right: 10px; top: 50%; transform: translateY(-50%); font-size: 12px; font-weight: 800; color: var(--muted); pointer-events: none; font-variant-numeric: tabular-nums; }
+#msgCount.match { color: var(--good); }
+#msgCount.over { color: var(--accent); }
 #emoteBtn { flex: 0 0 auto; width: 40px; height: 38px; padding: 0; font-size: 20px; box-shadow: none; border-color: var(--line); }
 #emoteBtn.on { border-color: var(--ink); background: var(--paper2); }
 #emotePicker { position: absolute; left: 6px; right: 6px; bottom: 58px; z-index: 8; padding: 8px; display: grid; gap: 6px; animation: emIn .25s cubic-bezier(.3, 1.6, .5, 1); transform-origin: left bottom; }
@@ -355,7 +360,7 @@ input:focus, textarea:focus, select:focus { border-color: var(--ink); }
     <div id="chatbox" class="card">
       <div id="chat"></div>
       <div id="emotePicker" class="card hidden"></div>
-      <form id="chatform"><button type="button" id="emoteBtn" title="Reactions (keys 1-0)" aria-label="Reactions">😀</button><input id="msg" type="text" maxlength="100" placeholder="Type your guess here…" autocomplete="off"></form>
+      <form id="chatform"><button type="button" id="emoteBtn" title="Reactions (keys 1-0)" aria-label="Reactions">😀</button><span class="msgwrap"><input id="msg" type="text" maxlength="100" placeholder="Type your guess here…" autocomplete="off"><span id="msgCount" class="hidden" aria-live="polite"></span></span></form>
     </div>
   </div>
 </section>
@@ -647,12 +652,25 @@ function addChat(html) {
   while (c.children.length > 300) c.firstChild.remove();
   if (stick) c.scrollTop = c.scrollHeight;
 }
-$("#chatform").onsubmit = (e) => { e.preventDefault(); const v = $("#msg").value.trim(); if (v) send({ t: "chat", text: v }); $("#msg").value = ""; };
+$("#chatform").onsubmit = (e) => { e.preventDefault(); const v = $("#msg").value.trim(); if (v) send({ t: "chat", text: v }); $("#msg").value = ""; updateCount(); };
+// Character count; while guessing it's measured against the word length (spaces count, like the hint).
+function updateCount() {
+  const el = $("#msgCount"), n = $("#msg").value.length;
+  el.classList.toggle("hidden", !n);
+  if (!n) return;
+  const guessing = S && S.phase === "drawing" && S.drawerId !== S.you && !me?.guessed && !me?.spectator && S.hint;
+  const target = guessing ? S.hint.length : 100;
+  el.textContent = `${n}/${target}`;
+  el.classList.toggle("match", !!guessing && $("#msg").value.trim().length === target);
+  el.classList.toggle("over", !!guessing && n > target);
+  el.title = guessing ? "letters typed / letters in the word" : "characters / limit";
+}
+$("#msg").addEventListener("input", updateCount);
 
 // ---------- render ----------
 const nameOf = (id) => S.players.find((p) => p.id === id)?.name ?? "?";
 function render() {
-  renderPlayers(); renderHint(); renderOverlay(); renderVotes();
+  renderPlayers(); renderHint(); renderOverlay(); renderVotes(); updateCount();
   $("#roundlbl").textContent = S.phase === "lobby" ? "Lobby" : S.phase === "gameEnd" ? "Game over" : `Round ${S.round} of ${S.settings.rounds}`;
   $("#roomlbl").innerHTML = `${S.isPublic ? "public room" : "private room"} <b>${S.code}</b>${me?.spectator ? " · watching" : ""}`;
   $("#tools").classList.toggle("off", !canDraw());
