@@ -31,7 +31,7 @@ export interface Player {
 }
 
 /** Quick reactions (the client animates them with the sender's own avatar). */
-export const EMOTES = ["lol", "noo", "grr", "clap", "hmm", "omg", "fire", "dead", "love", "zzz"] as const;
+export const EMOTES = ["lol", "noo", "grr", "clap", "hmm", "omg", "fire", "dead", "love", "zzz", "blown", "facepalm", "glitch", "bonk", "violin"] as const;
 
 /** Parts-based avatar; each field indexes a part list drawn by the client. */
 export interface Avatar { body: number; pattern: number; eyes: number; mouth: number; hat: number }

@@ -97,12 +97,25 @@
   const clamp = (a, k) => ((Number(a?.[k]) | 0) % PARTS[k] + PARTS[k]) % PARTS[k];
 
   /** p: {color, avatar:{body,pattern,eyes,mouth,hat}, id}; mood: "" | "happy" | "drawing" | "dance" */
+  // Props that reactions add on top of the avatar.
+  const PROPS = {
+    hand: (c) => `<g class="prop-hand"><path d="M12 31c-2-6 3-10 9-10h22c6 0 10 4 9 9-1 4-4 6-8 6H20c-4 0-7-2-8-5z" fill="${c}" stroke="${INK}" stroke-width="2.2" stroke-linejoin="round"/>
+      <path d="M25 22v9M33 22v9M41 22.5v8.5" stroke="${INK}" stroke-width="1.6" stroke-linecap="round" opacity=".55"/></g>`,
+    hammer: () => `<g class="prop-hammer"><rect x="44" y="-14" width="5" height="30" rx="2" fill="#c98a4b" stroke="${INK}" stroke-width="2" transform="rotate(35 46 16)"/>
+      <rect x="30" y="-18" width="26" height="13" rx="4" fill="#ff6b8a" stroke="${INK}" stroke-width="2.2" transform="rotate(35 46 16)"/>
+      <rect x="30" y="-18" width="6" height="13" rx="2" fill="#fff" opacity=".5" transform="rotate(35 46 16)"/></g>`,
+    violin: () => `<g class="prop-violin"><g transform="rotate(-35 50 46)"><path d="M50 30c-5 0-6 4-4 7-3 2-3 6 0 8-2 3-1 7 4 7s6-4 4-7c3-2 3-6 0-8 2-3 1-7-4-7z" fill="#b5652b" stroke="${INK}" stroke-width="1.8"/>
+      <rect x="48.8" y="16" width="2.4" height="15" fill="#3a2a1a"/><path d="M48 40h4M48 44h4" stroke="${INK}" stroke-width="1"/></g>
+      <path class="bow" d="M36 34l30 14" stroke="${INK}" stroke-width="1.8" stroke-linecap="round"/></g>`,
+  };
+
   function render(p, size = 40, mood = "", over = null) {
     const a = { ...(p.avatar || {}), ...(over || {}) };
     const b = clamp(a, "body"), pat = clamp(a, "pattern"), e = clamp(a, "eyes"), m = clamp(a, "mouth"), h = clamp(a, "hat");
     const id = "av" + ++seq, hs = hash(p.id ?? p.name ?? seq);
     const dy = HEAD_TOP[b] - 9;
-    const hat = `<g transform="translate(0 ${dy})">${HATS[h]()}</g>`;
+    const hat = `<g class="hat"><g transform="translate(0 ${dy})">${HATS[h]()}</g></g>`;
+    const prop = over?.prop && PROPS[over.prop] ? PROPS[over.prop](p.color || "#ccc") : "";
     const style = `--d:-${(hs % 2600) / 1000}s;--d2:-${(hs % 4500) / 1000}s;--d3:-${(hs % 6000) / 1000}s`;
     return `<svg class="av ${mood}" style="${style}" width="${size}" height="${Math.round(size * 82 / 76)}" viewBox="-6 -14 76 82" aria-hidden="true">
 <ellipse cx="32" cy="63" rx="17" ry="3.2" fill="#000" opacity=".12" class="shadow"/>
@@ -112,7 +125,7 @@
   <g clip-path="url(#${id})">${PATTERNS[pat]()}<ellipse cx="22" cy="18" rx="9" ry="5" fill="#fff" opacity=".22" transform="rotate(-25 22 18)"/></g>
   <path d="${BODIES[b]}" fill="none" stroke="${INK}" stroke-width="2.5" stroke-linejoin="round"/>
   ${EYES[e]()}${MOUTHS[m]()}
-  ${hat}
+  ${hat}${prop}
 </g></svg>`;
   }
 

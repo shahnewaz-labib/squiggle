@@ -166,6 +166,33 @@ input:focus, textarea:focus, select:focus { border-color: var(--ink); }
 .av.emo-dead .bobber { animation: keel 1.2s ease-in-out infinite; }
 .av.emo-love .bobber { animation: zoom .9s ease-in-out infinite; }
 .av.emo-zzz .bobber { animation: snooze 2s ease-in-out infinite; }
+/* mind blown: hat launches and floats back */
+@keyframes hatLaunch { 0% { transform: translateY(0) rotate(0); } 25% { transform: translateY(-34px) rotate(-25deg); } 55% { transform: translateY(-38px) rotate(20deg); } 85%, 100% { transform: translateY(0) rotate(0); } }
+.av.emo-blown .hat { animation: hatLaunch 1.6s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
+.av.emo-blown .bobber { animation: zoom .4s ease-in-out infinite; }
+.e-blown .fx { animation: fxPop .4s ease-in-out infinite; } .e-blown .f0 { left: 20px; top: -14px; font-size: 22px; } .e-blown .f1 { left: -4px; top: -4px; animation-delay: .15s; } .e-blown .f2 { left: 44px; top: -6px; animation-delay: .3s; }
+/* facepalm: hand slaps over the eyes, body sags */
+@keyframes slap { 0% { transform: translateY(-16px) rotate(-20deg); opacity: 0; } 18% { transform: translateY(1px); opacity: 1; } 24%, 100% { transform: translateY(0); } }
+.av.emo-facepalm .prop-hand { animation: slap 2.6s ease-out both; transform-box: fill-box; transform-origin: right bottom; }
+.av.emo-facepalm .bobber { animation: droop 1.4s ease-in-out infinite; }
+.e-facepalm .fx { animation: fxUp 1.4s ease-out infinite; color: var(--muted); } .e-facepalm .f0 { left: 38px; top: -6px; font-size: 14px; } .e-facepalm .f1 { left: 0; top: -4px; animation-delay: .5s; } .e-facepalm .f2 { left: 10px; top: 30px; animation: drip 1.2s ease-in infinite; }
+/* glitch: RGB split and jitter */
+@keyframes glitch { 0%, 100% { transform: translate(0, 0) skewX(0); filter: drop-shadow(2px 0 #ff0040) drop-shadow(-2px 0 #00e5ff); }
+  20% { transform: translate(-2px, 1px) skewX(8deg); } 40% { transform: translate(2px, -1px) skewX(-6deg); filter: drop-shadow(-3px 0 #ff0040) drop-shadow(3px 0 #00e5ff); }
+  60% { transform: translate(1px, 2px); clip-path: inset(30% 0 40% 0); } 62% { clip-path: none; } 80% { transform: translate(-1px, -2px) skewX(4deg); } }
+.av.emo-glitch .bobber { animation: glitch .45s steps(2) infinite; }
+.e-glitch .fx { font-family: ui-monospace, monospace; font-size: 12px; color: #00b8d9; animation: fxPop .25s steps(2) infinite; } .e-glitch .f0 { left: 38px; top: -8px; color: #ff0040; } .e-glitch .f1 { left: -6px; top: 4px; animation-delay: .1s; } .e-glitch .f2 { left: 30px; top: 38px; animation-delay: .2s; }
+/* bonk: squeaky hammer, squash */
+@keyframes swing { 0%, 30% { transform: rotate(-70deg); } 42% { transform: rotate(8deg); } 50%, 100% { transform: rotate(0); } }
+@keyframes squash { 0%, 40% { transform: scale(1, 1); } 46% { transform: scale(1.18, .72) translateY(8px); } 70% { transform: scale(.96, 1.05); } 100% { transform: scale(1, 1); } }
+.av.emo-bonk .prop-hammer { animation: swing 1.3s ease-in infinite; transform-box: view-box; transform-origin: 62px 30px; }
+.av.emo-bonk .bobber { animation: squash 1.3s ease-out infinite; transform-origin: 32px 62px; }
+.e-bonk .f0 { left: 34px; top: -14px; font-size: 13px; animation: fxPop .65s infinite; } .e-bonk .f1, .e-bonk .f2 { left: 22px; top: 0; font-size: 12px; color: #e8b100; animation: orbit 1.1s linear infinite; } .e-bonk .f2 { animation-delay: -.55s; }
+/* tiny violin: bow saws back and forth */
+@keyframes saw { 0%, 100% { transform: translate(0, 0); } 50% { transform: translate(-7px, -3px); } }
+.av.emo-violin .bow { animation: saw .5s ease-in-out infinite; }
+.av.emo-violin .bobber { animation: snooze 1.6s ease-in-out infinite; }
+.e-violin .fx { animation: fxUp 1.3s ease-out infinite; color: #8b5cf6; } .e-violin .f0 { left: 42px; top: 0; } .e-violin .f1 { left: 48px; top: 10px; animation-delay: .45s; --dx: 8px; } .e-violin .f2 { left: 36px; top: -4px; animation-delay: .9s; --dx: -6px; }
 .e-noo .fx { color: #3c9be8; animation: drip 1s ease-in infinite; }
 .e-noo .f0 { left: 14px; top: 30px; } .e-noo .f1 { left: 34px; top: 30px; animation-delay: .35s; } .e-noo .f2 { left: 24px; top: 34px; animation-delay: .7s; }
 .e-lol .fx, .e-omg .fx { animation: fxPop .5s ease-in-out infinite; }
@@ -560,6 +587,11 @@ const EMOTES = {
   dead: { label: "I'm dead", over: { eyes: 6, mouth: 7 }, fx: ["💀", "★", "★"] },
   love: { label: "Love it",  over: { eyes: 8, mouth: 0 }, fx: ["❤️", "💕", "❤️"] },
   zzz:  { label: "Zzz",      over: { eyes: 2, mouth: 2 }, fx: ["z", "z", "z"] },
+  blown:    { label: "Mind blown",  over: { eyes: 1, mouth: 1 }, fx: ["💥", "✨", "🎉"] },
+  facepalm: { label: "Facepalm",    over: { eyes: 0, mouth: 2, prop: "hand" }, fx: ["smh", "…", "💧"] },
+  glitch:   { label: "Glitch",      over: { eyes: 4, mouth: 7 }, fx: ["ERR", "404", "▓▒░"] },
+  bonk:     { label: "Bonk!",       over: { eyes: 6, mouth: 7, prop: "hammer" }, fx: ["BONK", "★", "★"] },
+  violin:   { label: "Tiny violin", over: { eyes: 2, mouth: 1, prop: "violin" }, fx: ["♪", "♫", "♪"] },
 };
 const EMOTE_KEYS = Object.keys(EMOTES);
 const emoting = {}; // playerId -> emote key, while their avatar is reacting
@@ -585,7 +617,7 @@ function sendEmote(e) { send({ t: "emote", e }); closePicker(); }
 function renderPicker() {
   const meP = S?.players.find((p) => p.id === S.you) ?? { color: COLORS[myColor], avatar: myAvatar, id: "me" };
   $("#emotePicker").innerHTML = `<div class="grid">${EMOTE_KEYS.map((k, i) =>
-    `<button type="button" data-e="${k}" title="${EMOTES[k].label} (${(i + 1) % 10})">${emoteFace(meP, k, 34)}<span>${EMOTES[k].label}</span><kbd>${(i + 1) % 10}</kbd></button>`).join("")}</div>
+    `<button type="button" data-e="${k}" title="${EMOTES[k].label}${i < 10 ? ` (${(i + 1) % 10})` : ""}">${emoteFace(meP, k, 34)}<span>${EMOTES[k].label}</span><kbd>${i < 10 ? (i + 1) % 10 : "&nbsp;"}</kbd></button>`).join("")}</div>
     <div class="foot"><span>Keys 1–0 send reactions</span><button type="button" id="muteEmotes">${emotesMuted ? "🔇 Others muted" : "🔊 Mute others"}</button></div>`;
 }
 function closePicker() { $("#emotePicker").classList.add("hidden"); $("#emoteBtn").classList.remove("on"); }

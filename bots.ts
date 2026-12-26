@@ -84,10 +84,10 @@ class Bot {
   onEvent(ev: any) {
     if (this.s.closed) return;
     const me = this.s.player.id;
-    if (ev.t === "chat" && ev.sys && ev.kind === "correct" && ev.id && ev.id !== me) this.react(["clap", "omg", "love"], 0.25);
+    if (ev.t === "chat" && ev.sys && ev.kind === "correct" && ev.id && ev.id !== me) this.react(["clap", "omg", "love", "blown"], 0.25);
     if (ev.t === "hint" && ev.correct) this.react(["lol", "fire"], 0.5);
-    if (ev.t === "turnEnd" && ev.word && !ev.results.find((r: any) => r.id === me)?.gained) this.react(["noo", "dead", "hmm"], 0.3);
-    if (ev.t === "emote" && ev.id !== me && ev.e === "grr") this.react(["lol", "zzz"], 0.3);
+    if (ev.t === "turnEnd" && ev.word && !ev.results.find((r: any) => r.id === me)?.gained) this.react(["noo", "dead", "hmm", "facepalm", "violin", "glitch"], 0.3);
+    if (ev.t === "emote" && ev.id !== me && ev.e === "grr") this.react(["lol", "zzz", "bonk"], 0.3);
     const action = this.room.actionFor(this.s.player);
     if (!action) return;
     const key = `${this.room.round}:${this.room.drawerId}:${this.room.phase}`;
