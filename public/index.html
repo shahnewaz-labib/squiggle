@@ -88,7 +88,14 @@ input:focus, textarea:focus, select:focus { border-color: var(--ink); }
 #canvaswrap { position: relative; min-height: 0; display: grid; place-items: center; container-type: size; overflow: hidden; }
 #boardbox { position: relative; width: min(100cqw, 100cqh * 4 / 3); aspect-ratio: 4/3; }
 #board { width: 100%; height: 100%; background: #fff; border: 2px solid var(--ink); border-radius: var(--r); touch-action: none; display: block; }
-#board.can { cursor: crosshair; }
+/* Drawing cursor: an outlined crosshair (visible on any colour, unlike the system 1px one, which some
+   cursor themes lack entirely), plus #brush, a page-drawn ring showing the brush size that works even
+   where custom cursors are ignored. */
+#board.can { cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke-linecap='round'%3E%3Cg stroke='%23fff' stroke-width='4'%3E%3Cpath d='M12 2v6M12 16v6M2 12h6M16 12h6'/%3E%3C/g%3E%3Cg stroke='%23000' stroke-width='1.6'%3E%3Cpath d='M12 2v6M12 16v6M2 12h6M16 12h6'/%3E%3C/g%3E%3Ccircle cx='12' cy='12' r='1.6' fill='%23000' stroke='%23fff' stroke-width='1'/%3E%3C/svg%3E") 12 12, crosshair; }
+#board.can.fill { cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='28' viewBox='0 0 28 28' stroke-linejoin='round'%3E%3Cg stroke='%23fff' stroke-width='4' fill='none'%3E%3Cpath d='M6 13l8-8 9 9-8 8z'/%3E%3Cpath d='M23 15c1.5 2.5 2 4 2 5a2 2 0 0 1-4 0c0-1 .5-2.5 2-5z'/%3E%3C/g%3E%3Cpath d='M6 13l8-8 9 9-8 8z' fill='%23fff' stroke='%23000' stroke-width='1.6'/%3E%3Cpath d='M6 13h17' stroke='%23000' stroke-width='1.2'/%3E%3Cpath d='M23 15c1.5 2.5 2 4 2 5a2 2 0 0 1-4 0c0-1 .5-2.5 2-5z' fill='%233c9be8' stroke='%23000' stroke-width='1.2'/%3E%3Ccircle cx='3' cy='25' r='2' fill='%23000' stroke='%23fff' stroke-width='1'/%3E%3C/svg%3E") 3 25, crosshair; }
+#brush { position: absolute; left: 0; top: 0; border-radius: 50%; pointer-events: none; z-index: 4; box-sizing: border-box;
+         border: 1.5px solid #fff; box-shadow: 0 0 0 1px rgba(0,0,0,.85), inset 0 0 0 1px rgba(0,0,0,.85); will-change: transform; }
+#brush.erase { border-style: dashed; }
 /* thumbs */
 #votebar { position: absolute; right: 10px; bottom: 10px; display: flex; gap: 6px; }
 #votebar button { padding: 4px 10px; border-radius: 999px; font-size: 15px; box-shadow: 0 2px 0 var(--ink); background: rgba(255,255,255,.92); display: flex; gap: 5px; align-items: center; }
@@ -177,7 +184,8 @@ input:focus, textarea:focus, select:focus { border-color: var(--ink); }
 #chatform { display: flex; gap: 6px; align-items: center; }
 .msgwrap { position: relative; flex: 1; min-width: 0; display: block; }
 .msgwrap #msg { padding-right: 52px; }
-#msgCount { position: absolute; right: 10px; top: 50%; transform: translateY(-50%); font-size: 12px; font-weight: 800; color: var(--muted); pointer-events: none; font-variant-numeric: tabular-nums; }
+.msgwrap:has(#msgCount:not(.hidden)) #msg { padding-right: calc(var(--cw, 4) * 1ch + 24px); }
+#msgCount { position: absolute; right: 10px; white-space: nowrap; top: 50%; transform: translateY(-50%); font-size: 12px; font-weight: 800; color: var(--muted); pointer-events: none; font-variant-numeric: tabular-nums; }
 #msgCount.match { color: var(--good); }
 #msgCount.over { color: var(--accent); }
 #emoteBtn { flex: 0 0 auto; width: 40px; height: 38px; padding: 0; font-size: 20px; box-shadow: none; border-color: var(--line); }
@@ -338,6 +346,7 @@ input:focus, textarea:focus, select:focus { border-color: var(--ink); }
         <div id="boardbox">
           <canvas id="board" width="800" height="600"></canvas>
           <div id="emotes" aria-live="polite"></div>
+          <div id="brush" class="hidden"></div>
           <div id="votebar" class="hidden">
             <button id="vUp" title="Like this drawing">👍 <b id="vUpN">0</b></button>
             <button id="vDown" title="Not feeling it">👎 <b id="vDownN">0</b></button>
@@ -461,11 +470,28 @@ function floodFill(sx, sy, col) {
 // tools
 let tool = "pen", color = "#000000", size = 6;
 $("#palette").innerHTML = PALETTE.map((c) => `<div class="sw${c === color ? " on" : ""}" data-c="${c}" style="background:${c}"></div>`).join("");
-$("#palette").onclick = (e) => { const c = e.target.dataset.c; if (!c) return; color = c; if (tool === "erase") setTool("pen"); document.querySelectorAll(".sw").forEach((s) => s.classList.toggle("on", s.dataset.c === c)); };
+$("#palette").onclick = (e) => { const c = e.target.dataset.c; if (!c) return; color = c; if (tool === "erase") setTool("pen"); document.querySelectorAll(".sw").forEach((s) => s.classList.toggle("on", s.dataset.c === c)); moveBrush(); };
 const SIZES = [3, 6, 14, 28];
 $("#sizes").innerHTML = SIZES.map((s) => `<button data-s="${s}" class="${s === size ? "on" : ""}"><div class="dot" style="width:${Math.min(24, s)}px;height:${Math.min(24, s)}px"></div></button>`).join("");
-$("#sizes").onclick = (e) => { const b = e.target.closest("button"); if (!b) return; size = +b.dataset.s; document.querySelectorAll("#sizes button").forEach((x) => x.classList.toggle("on", x === b)); };
-function setTool(t) { tool = t; ["pen", "fill", "erase"].forEach((n) => $("#t" + { pen: "Pen", fill: "Fill", erase: "Erase" }[n]).classList.toggle("on", n === t)); }
+$("#sizes").onclick = (e) => { const b = e.target.closest("button"); if (!b) return; size = +b.dataset.s; document.querySelectorAll("#sizes button").forEach((x) => x.classList.toggle("on", x === b)); moveBrush(); };
+function setTool(t) { tool = t; ["pen", "fill", "erase"].forEach((n) => $("#t" + { pen: "Pen", fill: "Fill", erase: "Erase" }[n]).classList.toggle("on", n === t)); cv.classList.toggle("fill", t === "fill"); moveBrush(); }
+// Brush ring that follows the pointer (mouse and pen hover; touch has no hover so it stays hidden).
+let lastPtr = null;
+function moveBrush(e) {
+  if (e) lastPtr = e.pointerType === "touch" ? null : { x: e.clientX, y: e.clientY };
+  const b = $("#brush");
+  if (!lastPtr || !canDraw() || tool === "fill") return b.classList.add("hidden");
+  const r = cv.getBoundingClientRect(), box = $("#boardbox").getBoundingClientRect();
+  if (lastPtr.x < r.left || lastPtr.x > r.right || lastPtr.y < r.top || lastPtr.y > r.bottom) return b.classList.add("hidden");
+  const d = Math.max(6, (tool === "erase" ? size * 2 : size) * (r.width / 800));
+  b.style.width = b.style.height = d + "px";
+  b.style.transform = `translate(${lastPtr.x - box.left - d / 2}px, ${lastPtr.y - box.top - d / 2}px)`;
+  b.style.background = tool === "erase" ? "rgba(255,255,255,.5)" : color + "55";
+  b.classList.toggle("erase", tool === "erase");
+  b.classList.remove("hidden");
+}
+cv.addEventListener("pointermove", moveBrush); cv.addEventListener("pointerdown", moveBrush);
+cv.addEventListener("pointerleave", () => { lastPtr = null; moveBrush(); });
 $("#tPen").onclick = () => setTool("pen"); $("#tFill").onclick = () => setTool("fill"); $("#tErase").onclick = () => setTool("erase");
 $("#tUndo").onclick = () => send({ t: "draw", k: "undo" });
 $("#tClear").onclick = () => send({ t: "draw", k: "clear" });
@@ -659,10 +685,20 @@ function updateCount() {
   el.classList.toggle("hidden", !n);
   if (!n) return;
   const guessing = S && S.phase === "drawing" && S.drawerId !== S.you && !me?.guessed && !me?.spectator && S.hint;
-  const target = guessing ? S.hint.length : 100;
-  el.textContent = `${n}/${target}`;
-  el.classList.toggle("match", !!guessing && $("#msg").value.trim().length === target);
-  el.classList.toggle("over", !!guessing && n > target);
+  const v = $("#msg").value;
+  if (guessing && S.hint.includes(" ")) {
+    // Multi-word answer: compare word lengths, like the "5 4" under the hint.
+    const want = S.hint.split(" ").map((w) => w.length), got = v.trim().split(/\s+/).map((w) => w.length);
+    el.textContent = `${got.join(" ")} / ${want.join(" ")}`;
+    el.classList.toggle("match", got.join() === want.join());
+    el.classList.toggle("over", got.length > want.length || got.some((g, i) => g > (want[i] ?? 0)));
+  } else {
+    const target = guessing ? S.hint.length : 100;
+    el.textContent = `${n}/${target}`;
+    el.classList.toggle("match", !!guessing && v.trim().length === target);
+    el.classList.toggle("over", !!guessing && n > target);
+  }
+  el.parentElement.style.setProperty("--cw", el.textContent.length);
   el.title = guessing ? "letters typed / letters in the word" : "characters / limit";
 }
 $("#msg").addEventListener("input", updateCount);
@@ -674,7 +710,7 @@ function render() {
   $("#roundlbl").textContent = S.phase === "lobby" ? "Lobby" : S.phase === "gameEnd" ? "Game over" : `Round ${S.round} of ${S.settings.rounds}`;
   $("#roomlbl").innerHTML = `${S.isPublic ? "public room" : "private room"} <b>${S.code}</b>${me?.spectator ? " · watching" : ""}`;
   $("#tools").classList.toggle("off", !canDraw());
-  cv.classList.toggle("can", canDraw());
+  cv.classList.toggle("can", canDraw()); moveBrush();
   const guessing = S.phase === "drawing" && S.drawerId !== S.you && !me?.guessed && !me?.spectator;
   $("#msg").placeholder = guessing ? "Type your guess here…" : S.phase === "drawing" ? "Chat (only people who know the word see this)" : "Chat…";
 }
@@ -698,7 +734,7 @@ function renderHint() {
   const h = S.phase === "drawing" || S.phase === "turnEnd" ? S.hint : "";
   $("#hint").textContent = h ? h.split("").join("") : "";
   const words = h ? h.split(" ").map((w) => w.length).join(" ") : "";
-  $("#hintsub").textContent = S.phase === "drawing" ? (S.drawerId === S.you ? "draw this!" : me?.guessed ? "you got it!" : `${h.length} letters · ${words}`) :
+  $("#hintsub").textContent = S.phase === "drawing" ? (S.drawerId === S.you ? "draw this!" : me?.guessed ? "you got it!" : `${h.replace(/ /g, "").length} letters · ${words}`) :
     S.phase === "choosing" ? `${nameOf(S.drawerId)} is choosing a word…` : "";
 }
 
