@@ -725,10 +725,11 @@ function updateCount() {
     el.classList.toggle("match", got.join() === want.join());
     el.classList.toggle("over", got.length > want.length || got.some((g, i) => g > (want[i] ?? 0)));
   } else {
-    const target = guessing ? S.hint.length : 100;
-    el.textContent = `${n}/${target}`;
-    el.classList.toggle("match", !!guessing && v.trim().length === target);
-    el.classList.toggle("over", !!guessing && n > target);
+    // Guesses are trimmed when sent, so stray spaces at the ends don't count.
+    const target = guessing ? S.hint.length : 100, len = guessing ? v.trim().length : n;
+    el.textContent = `${len}/${target}`;
+    el.classList.toggle("match", !!guessing && len === target);
+    el.classList.toggle("over", !!guessing && len > target);
   }
   el.parentElement.style.setProperty("--cw", el.textContent.length);
   el.title = guessing ? "letters typed / letters in the word" : "characters / limit";
