@@ -1,0 +1,487 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>squiggle — draw &amp; guess</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><path d='M4 22c4-10 8 6 12-4s8 6 12-6' stroke='%23e85d4a' stroke-width='4' fill='none' stroke-linecap='round'/></svg>">
+<style>
+:root {
+  --paper: #fbf6ec; --paper2: #f3ead8; --ink: #2b2620; --muted: #8a7f70; --line: #e2d6c0;
+  --accent: #e85d4a; --good: #3f9b5a; --goodbg: #e3f3e4; --warn: #c9822b; --blue: #3c78c4;
+  --r: 14px; --shadow: 0 2px 0 #d9ccb3, 0 6px 18px rgba(80,60,30,.08);
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body {
+  font: 15px/1.4 ui-rounded, "Nunito", "Segoe UI", system-ui, sans-serif; color: var(--ink);
+  background: var(--paper);
+  background-image: linear-gradient(var(--line) 1px, transparent 1px);
+  background-size: 100% 28px;
+}
+button, input, select, textarea { font: inherit; color: inherit; }
+button {
+  cursor: pointer; border: 2px solid var(--ink); background: #fff; border-radius: 10px; padding: 8px 14px;
+  font-weight: 700; box-shadow: 0 3px 0 var(--ink); transition: transform .05s, box-shadow .05s;
+}
+button:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--ink); }
+button.primary { background: var(--accent); color: #fff; }
+button.ghost { box-shadow: none; border-color: var(--line); font-weight: 600; }
+button:disabled { opacity: .45; cursor: default; }
+input[type=text], input[type=number], select, textarea {
+  border: 2px solid var(--line); background: #fff; border-radius: 10px; padding: 8px 10px; outline: none; width: 100%;
+}
+input:focus, textarea:focus, select:focus { border-color: var(--ink); }
+.card { background: #fff; border: 2px solid var(--ink); border-radius: var(--r); box-shadow: var(--shadow); }
+.hidden { display: none !important; }
+
+/* ---------- home ---------- */
+#home { min-height: 100%; display: grid; place-items: center; padding: 24px; }
+.logo { font-size: 64px; font-weight: 900; letter-spacing: -2px; text-align: center; margin: 0 0 4px; }
+.logo span { display: inline-block; transform: rotate(var(--rot)); color: var(--c); }
+.tag { text-align: center; color: var(--muted); margin-bottom: 22px; }
+.homecard { width: min(440px, 92vw); padding: 22px; display: grid; gap: 14px; }
+.avatarpick { display: flex; align-items: center; justify-content: center; gap: 10px; }
+.avatarpick button { padding: 4px 10px; box-shadow: none; }
+.row { display: flex; gap: 10px; align-items: center; }
+.row > * { flex: 1; }
+.small { font-size: 13px; color: var(--muted); }
+.agentnote { font-size: 13px; color: var(--muted); text-align: center; }
+.agentnote a { color: var(--blue); }
+
+/* ---------- game ---------- */
+#game { height: 100%; display: grid; grid-template-rows: auto 1fr; gap: 10px; padding: 10px; max-width: 1400px; margin: 0 auto; }
+#topbar { display: grid; grid-template-columns: 220px 1fr 300px; align-items: center; gap: 10px; padding: 8px 14px; }
+#clock { width: 52px; height: 52px; border-radius: 50%; border: 3px solid var(--ink); display: grid; place-items: center; font-weight: 900; font-size: 18px; background: #fff; position: relative; }
+#clock.low { color: var(--accent); border-color: var(--accent); }
+#roundlbl { font-weight: 800; }
+#hint { text-align: center; font-family: ui-monospace, "JetBrains Mono", monospace; font-size: 28px; font-weight: 800; letter-spacing: 6px; white-space: pre; }
+#hintsub { text-align: center; font-size: 12px; color: var(--muted); letter-spacing: 0; }
+#roomlbl { text-align: right; font-size: 13px; color: var(--muted); }
+#roomlbl b { color: var(--ink); font-family: ui-monospace, monospace; font-size: 15px; }
+#main { display: grid; grid-template-columns: 220px 1fr 300px; gap: 10px; min-height: 0; }
+#players { padding: 6px; overflow: auto; }
+.pl { display: grid; grid-template-columns: 28px 40px 1fr auto; align-items: center; gap: 6px; padding: 6px; border-radius: 10px; position: relative; }
+.pl + .pl { border-top: 1px dashed var(--line); }
+.pl.guessed { background: var(--goodbg); }
+.pl.drawing { background: #fff4d6; }
+.pl .rank { font-weight: 900; color: var(--muted); text-align: center; }
+.pl .nm { font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pl .sc { font-size: 12px; color: var(--muted); }
+.pl .badges { font-size: 15px; }
+.pl .kick { position: absolute; right: 4px; top: 4px; padding: 0 6px; font-size: 11px; box-shadow: none; border-width: 1px; display: none; }
+.pl:hover .kick { display: block; }
+.tagai { font-size: 10px; font-weight: 800; padding: 1px 5px; border-radius: 6px; background: #e6eefb; color: var(--blue); vertical-align: 1px; margin-left: 4px; }
+.tagai.simple { background: #eee; color: #666; }
+.spect { padding: 6px 8px; font-size: 12px; color: var(--muted); }
+
+#stage { display: grid; grid-template-rows: 1fr auto; gap: 8px; min-height: 0; }
+#canvaswrap { position: relative; min-height: 0; display: grid; place-items: center; }
+#board { width: 100%; max-height: 100%; aspect-ratio: 4/3; background: #fff; border: 2px solid var(--ink); border-radius: var(--r); touch-action: none; display: block; object-fit: contain; }
+#board.can { cursor: crosshair; }
+.overlay { position: absolute; inset: 0; display: grid; place-items: center; background: rgba(251,246,236,.92); border-radius: var(--r); padding: 18px; overflow: auto; }
+.panel { width: min(560px, 100%); display: grid; gap: 12px; }
+.panel h2 { margin: 0; text-align: center; }
+.choices { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
+.choices button { font-size: 18px; padding: 12px 18px; }
+.settings { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 12px; }
+.settings label { font-size: 13px; font-weight: 700; display: grid; gap: 3px; }
+.settings .full { grid-column: 1 / -1; }
+.check { display: flex !important; align-items: center; gap: 6px; grid-template-columns: none; }
+.results { display: grid; gap: 4px; }
+.results div { display: flex; justify-content: space-between; padding: 4px 10px; border-radius: 8px; background: #fff; }
+.plus { color: var(--good); font-weight: 800; }
+.zero { color: var(--muted); }
+.podium { display: flex; gap: 12px; align-items: end; justify-content: center; }
+.podium .step { text-align: center; }
+.podium .block { background: var(--paper2); border: 2px solid var(--ink); border-radius: 10px 10px 0 0; display: grid; place-items: center; font-size: 28px; font-weight: 900; width: 100px; }
+.invite { display: flex; gap: 8px; }
+.invite input { font-family: ui-monospace, monospace; font-size: 13px; }
+
+#tools { display: flex; gap: 10px; align-items: center; justify-content: center; flex-wrap: wrap; padding: 8px; }
+#tools.off { opacity: .35; pointer-events: none; }
+.palette { display: grid; grid-template-columns: repeat(11, 22px); gap: 3px; }
+.sw { width: 22px; height: 22px; border-radius: 6px; border: 2px solid rgba(0,0,0,.15); cursor: pointer; }
+.sw.on { outline: 3px solid var(--ink); outline-offset: 1px; }
+.sizes, .tl { display: flex; gap: 4px; }
+.sizes button, .tl button { width: 38px; height: 38px; padding: 0; display: grid; place-items: center; box-shadow: none; border-width: 2px; border-color: var(--line); }
+.sizes button.on, .tl button.on { border-color: var(--ink); background: var(--paper2); }
+.dot { background: var(--ink); border-radius: 50%; }
+
+#chatbox { display: grid; grid-template-rows: 1fr auto; min-height: 0; }
+#chat { overflow: auto; padding: 8px 10px; display: flex; flex-direction: column; gap: 2px; font-size: 14px; }
+#chat .m b { margin-right: 4px; }
+#chat .m.secret { background: var(--goodbg); border-radius: 6px; padding: 0 4px; }
+#chat .s { font-weight: 700; }
+#chat .s.correct { color: var(--good); } #chat .s.close { color: var(--warn); } #chat .s.warn, #chat .s.leave { color: var(--accent); }
+#chat .s.join { color: var(--blue); } #chat .s.round, #chat .s.reveal { color: var(--ink); } #chat .s.draw, #chat .s.info { color: var(--muted); }
+#chatform { padding: 8px; border-top: 2px dashed var(--line); }
+
+@media (max-width: 980px) {
+  #topbar, #main { grid-template-columns: 1fr; }
+  #roomlbl { text-align: center; }
+  #players { display: flex; overflow-x: auto; }
+  .pl { min-width: 170px; }
+  #chatbox { height: 260px; }
+}
+</style>
+</head>
+<body>
+
+<!-- ============ HOME ============ -->
+<section id="home">
+  <div>
+    <h1 class="logo" id="logo"></h1>
+    <div class="tag">draw it. guess it. humans &amp; machines welcome.</div>
+    <div class="card homecard">
+      <div class="avatarpick">
+        <button id="colPrev">‹</button>
+        <div id="avatarBig"></div>
+        <button id="colNext">›</button>
+        <button id="facePick" title="change face">☺</button>
+      </div>
+      <input id="name" type="text" maxlength="20" placeholder="Your name" autocomplete="off">
+      <div id="joinCodeRow" class="hidden"><button class="primary" id="joinInvite" style="width:100%">Join room <span id="inviteCode"></span></button></div>
+      <button class="primary" id="playPublic">Play a public game</button>
+      <div class="row">
+        <button id="createPrivate">Create private room</button>
+      </div>
+      <div class="row">
+        <input id="code" type="text" maxlength="6" placeholder="Room code" style="text-transform:uppercase">
+        <button id="joinCode" style="flex:0 0 auto">Join</button>
+      </div>
+      <label class="small row" style="justify-content:flex-start;gap:6px"><input type="checkbox" id="spectate" style="flex:0"> Just watch (spectate, e.g. an all-AI game)</label>
+      <div id="homeErr" class="small" style="color:var(--accent)"></div>
+      <div class="agentnote">Building an agent? Read the <a href="/AGENTS.md" target="_blank">agent API</a> — WebSocket, SSE, long-poll, REST &amp; MCP.</div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ GAME ============ -->
+<section id="game" class="hidden">
+  <div id="topbar" class="card">
+    <div class="row" style="justify-content:flex-start">
+      <div id="clock" style="flex:0 0 auto">–</div>
+      <div id="roundlbl">Lobby</div>
+    </div>
+    <div><div id="hint"></div><div id="hintsub"></div></div>
+    <div id="roomlbl"></div>
+  </div>
+  <div id="main">
+    <div id="players" class="card"></div>
+    <div id="stage">
+      <div id="canvaswrap">
+        <canvas id="board" width="800" height="600"></canvas>
+        <div id="ov" class="overlay hidden"></div>
+      </div>
+      <div id="tools" class="card off">
+        <div class="palette" id="palette"></div>
+        <div class="sizes" id="sizes"></div>
+        <div class="tl">
+          <button id="tPen" class="on" title="Pen (B)">✎</button>
+          <button id="tFill" title="Fill (F)">🪣</button>
+          <button id="tErase" title="Eraser (E)">⌫</button>
+          <button id="tUndo" title="Undo (Ctrl+Z)">↶</button>
+          <button id="tClear" title="Clear">🗑</button>
+        </div>
+      </div>
+    </div>
+    <div id="chatbox" class="card">
+      <div id="chat"></div>
+      <form id="chatform"><input id="msg" type="text" maxlength="100" placeholder="Type your guess here…" autocomplete="off"></form>
+    </div>
+  </div>
+</section>
+
+<script>
+const $ = (s) => document.querySelector(s);
+const COLORS = ["#e85d4a", "#f0a030", "#e8c930", "#5cb85c", "#3fb8af", "#4a90d9", "#8e6bd9", "#d96bb5", "#7a5c3e", "#555555"];
+const PALETTE = ["#ffffff","#c1c1c1","#ef130b","#ff7100","#ffe400","#00cc00","#00b2ff","#231fd3","#a300ba","#d37caa","#a0522d",
+                 "#000000","#4c4c4c","#740b07","#c23800","#e8a200","#005510","#00569e","#0e0865","#550069","#a75574","#63300d"];
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+
+// ---------- logo ----------
+$("#logo").innerHTML = [..."squiggle"].map((c, i) => `<span style="--rot:${(i % 2 ? 1 : -1) * (2 + (i * 7) % 5)}deg;--c:${COLORS[i % 8]}">${c}</span>`).join("");
+
+// ---------- avatars (original: blob + eyes + mouth) ----------
+function face(color, f, size = 40) {
+  const eyes = [
+    `<circle cx="14" cy="17" r="2.6"/><circle cx="26" cy="17" r="2.6"/>`,
+    `<circle cx="14" cy="17" r="4" fill="#fff"/><circle cx="26" cy="17" r="4" fill="#fff"/><circle cx="15" cy="18" r="2"/><circle cx="27" cy="18" r="2"/>`,
+    `<path d="M11 17h6M23 17h6" stroke="#2b2620" stroke-width="2.2" stroke-linecap="round"/>`,
+    `<path d="M11 18q3-4 6 0M23 18q3-4 6 0" stroke="#2b2620" stroke-width="2.2" fill="none" stroke-linecap="round"/>`,
+  ][f % 4];
+  const mouth = [
+    `<path d="M13 25q7 6 14 0" stroke="#2b2620" stroke-width="2.4" fill="none" stroke-linecap="round"/>`,
+    `<ellipse cx="20" cy="27" rx="4" ry="3.2" fill="#2b2620"/>`,
+    `<path d="M15 27h10" stroke="#2b2620" stroke-width="2.4" stroke-linecap="round"/>`,
+    `<path d="M14 26q5 3 12-2" stroke="#2b2620" stroke-width="2.4" fill="none" stroke-linecap="round"/>`,
+  ][Math.floor(f / 2) % 4];
+  return `<svg width="${size}" height="${size}" viewBox="0 0 40 40"><path d="M20 3c9 0 17 6 17 16s-6 18-17 18S3 30 3 20 10 3 20 3z" fill="${color}" stroke="#2b2620" stroke-width="2"/><g fill="#2b2620">${eyes}</g>${mouth}</svg>`;
+}
+
+// ---------- home ----------
+const prefs = JSON.parse(localStorage.getItem("squiggle") || "{}");
+let myColor = prefs.color ?? Math.floor(Math.random() * COLORS.length);
+let myFace = prefs.face ?? Math.floor(Math.random() * 8);
+$("#name").value = prefs.name ?? "";
+const drawAvatar = () => ($("#avatarBig").innerHTML = face(COLORS[myColor], myFace, 84));
+drawAvatar();
+$("#colPrev").onclick = () => { myColor = (myColor + COLORS.length - 1) % COLORS.length; drawAvatar(); };
+$("#colNext").onclick = () => { myColor = (myColor + 1) % COLORS.length; drawAvatar(); };
+$("#facePick").onclick = () => { myFace = (myFace + 1) % 8; drawAvatar(); };
+const inviteCode = new URLSearchParams(location.search).get("r");
+if (inviteCode) { $("#joinCodeRow").classList.remove("hidden"); $("#inviteCode").textContent = inviteCode.toUpperCase(); }
+
+let ws, S = null, clockOffset = 0, me = null, turnEnd = null, gameEnd = null;
+function connect(mode, code) {
+  const name = $("#name").value.trim();
+  localStorage.setItem("squiggle", JSON.stringify({ name, color: myColor, face: myFace }));
+  ws = new WebSocket((location.protocol === "https:" ? "wss://" : "ws://") + location.host + "/ws");
+  ws.onopen = () => ws.send(JSON.stringify({ t: "join", mode, code, name, color: COLORS[myColor], face: myFace, spectate: $("#spectate").checked }));
+  ws.onmessage = (e) => onMsg(JSON.parse(e.data));
+  ws.onclose = () => { if (S) { sysMsg("Disconnected from server", "warn"); S = null; } };
+}
+const send = (m) => ws?.readyState === 1 && ws.send(JSON.stringify(m));
+$("#playPublic").onclick = () => connect("public");
+$("#createPrivate").onclick = () => connect("create");
+$("#joinCode").onclick = () => $("#code").value.trim() && connect("code", $("#code").value.trim());
+$("#joinInvite").onclick = () => connect("code", inviteCode);
+
+// ---------- canvas ----------
+const cv = $("#board"), ctx = cv.getContext("2d", { willReadFrequently: true });
+const blank = () => { ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, 800, 600); };
+blank();
+function applyOp(op) {
+  if (op.k === "l") {
+    ctx.strokeStyle = op.col; ctx.lineWidth = op.w; ctx.lineCap = "round"; ctx.lineJoin = "round";
+    ctx.beginPath(); ctx.moveTo(op.a, op.b); ctx.lineTo(op.c, op.d); ctx.stroke();
+  } else floodFill(op.a | 0, op.b | 0, op.col);
+}
+function floodFill(sx, sy, col) {
+  if (sx < 0 || sy < 0 || sx >= 800 || sy >= 600) return;
+  const img = ctx.getImageData(0, 0, 800, 600), d = img.data;
+  const n = parseInt(col.slice(1).length === 3 ? [...col.slice(1)].map((c) => c + c).join("") : col.slice(1), 16);
+  const R = (n >> 16) & 255, G = (n >> 8) & 255, B = n & 255;
+  const i0 = (sy * 800 + sx) * 4, t = [d[i0], d[i0 + 1], d[i0 + 2]];
+  if (t[0] === R && t[1] === G && t[2] === B) return;
+  const match = (i) => Math.abs(d[i] - t[0]) + Math.abs(d[i + 1] - t[1]) + Math.abs(d[i + 2] - t[2]) < 60;
+  const seen = new Uint8Array(800 * 600), stack = [sx, sy];
+  while (stack.length) {
+    const y = stack.pop(); let x = stack.pop();
+    while (x > 0 && !seen[y * 800 + x - 1] && match((y * 800 + x - 1) * 4)) x--;
+    let up = false, dn = false;
+    for (; x < 800; x++) {
+      const p = y * 800 + x, i = p * 4;
+      if (seen[p] || !match(i)) break;
+      seen[p] = 1; d[i] = R; d[i + 1] = G; d[i + 2] = B; d[i + 3] = 255;
+      if (y > 0) { const q = p - 800, m = !seen[q] && match(q * 4); if (m && !up) stack.push(x, y - 1); up = m; }
+      if (y < 599) { const q = p + 800, m = !seen[q] && match(q * 4); if (m && !dn) stack.push(x, y + 1); dn = m; }
+    }
+  }
+  ctx.putImageData(img, 0, 0);
+}
+
+// tools
+let tool = "pen", color = "#000000", size = 6;
+$("#palette").innerHTML = PALETTE.map((c) => `<div class="sw${c === color ? " on" : ""}" data-c="${c}" style="background:${c}"></div>`).join("");
+$("#palette").onclick = (e) => { const c = e.target.dataset.c; if (!c) return; color = c; if (tool === "erase") setTool("pen"); document.querySelectorAll(".sw").forEach((s) => s.classList.toggle("on", s.dataset.c === c)); };
+const SIZES = [3, 6, 14, 28];
+$("#sizes").innerHTML = SIZES.map((s) => `<button data-s="${s}" class="${s === size ? "on" : ""}"><div class="dot" style="width:${Math.min(24, s)}px;height:${Math.min(24, s)}px"></div></button>`).join("");
+$("#sizes").onclick = (e) => { const b = e.target.closest("button"); if (!b) return; size = +b.dataset.s; document.querySelectorAll("#sizes button").forEach((x) => x.classList.toggle("on", x === b)); };
+function setTool(t) { tool = t; ["pen", "fill", "erase"].forEach((n) => $("#t" + { pen: "Pen", fill: "Fill", erase: "Erase" }[n]).classList.toggle("on", n === t)); }
+$("#tPen").onclick = () => setTool("pen"); $("#tFill").onclick = () => setTool("fill"); $("#tErase").onclick = () => setTool("erase");
+$("#tUndo").onclick = () => send({ t: "draw", k: "undo" });
+$("#tClear").onclick = () => send({ t: "draw", k: "clear" });
+addEventListener("keydown", (e) => {
+  if (!canDraw() || document.activeElement === $("#msg")) return;
+  if (e.key === "z" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); send({ t: "draw", k: "undo" }); }
+  else if (e.key === "b") setTool("pen"); else if (e.key === "f") setTool("fill"); else if (e.key === "e") setTool("erase");
+});
+
+const canDraw = () => S && S.phase === "drawing" && S.drawerId === S.you;
+let drawing = null;
+const pos = (e) => { const r = cv.getBoundingClientRect(); return [((e.clientX - r.left) / r.width) * 800, ((e.clientY - r.top) / r.height) * 600]; };
+cv.addEventListener("pointerdown", (e) => {
+  if (!canDraw()) return;
+  const [x, y] = pos(e);
+  const s = (Math.random() * 2e9) | 0;
+  if (tool === "fill") { const op = { k: "f", s, a: x, b: y, col: color }; applyOp(op); send({ t: "draw", ...op }); return; }
+  cv.setPointerCapture(e.pointerId);
+  drawing = { s, x, y, col: tool === "erase" ? "#ffffff" : color, w: tool === "erase" ? size * 2 : size };
+  const op = { k: "l", s, a: x, b: y, c: x + 0.01, d: y, col: drawing.col, w: drawing.w };
+  applyOp(op); send({ t: "draw", ...op });
+});
+cv.addEventListener("pointermove", (e) => {
+  if (!drawing || !canDraw()) return;
+  const [x, y] = pos(e);
+  if (Math.hypot(x - drawing.x, y - drawing.y) < 2) return;
+  const op = { k: "l", s: drawing.s, a: drawing.x, b: drawing.y, c: x, d: y, col: drawing.col, w: drawing.w };
+  applyOp(op); send({ t: "draw", ...op });
+  drawing.x = x; drawing.y = y;
+});
+const endStroke = () => (drawing = null);
+cv.addEventListener("pointerup", endStroke); cv.addEventListener("pointercancel", endStroke);
+
+// ---------- sound ----------
+let actx;
+function beep(f = 660, d = 0.12, type = "sine", v = 0.08) {
+  try {
+    actx ??= new AudioContext();
+    const o = actx.createOscillator(), g = actx.createGain();
+    o.type = type; o.frequency.value = f; g.gain.value = v;
+    g.gain.exponentialRampToValueAtTime(0.0001, actx.currentTime + d);
+    o.connect(g).connect(actx.destination); o.start(); o.stop(actx.currentTime + d);
+  } catch {}
+}
+
+// ---------- messages ----------
+function onMsg(m) {
+  switch (m.t) {
+    case "error": $("#homeErr").textContent = m.text; break;
+    case "kicked": alert("You were removed from the room."); location.href = "/"; break;
+    case "state": {
+      const first = !S;
+      const prevPhase = S?.phase, prevDrawer = S?.drawerId;
+      S = m; clockOffset = m.now - Date.now(); me = m.players.find((p) => p.id === m.you);
+      if (first) {
+        $("#home").classList.add("hidden"); $("#game").classList.remove("hidden");
+        history.replaceState(null, "", "?r=" + m.code);
+      }
+      if (m.phase === "drawing" && prevPhase === "choosing" && m.drawerId === m.you) { beep(880, .15); setTool("pen"); }
+      if (m.phase === "choosing" && prevDrawer !== m.drawerId && m.drawerId === m.you) beep(520, .2, "triangle");
+      render();
+      break;
+    }
+    case "players": if (S) { S.players = m.players; renderPlayers(); } break;
+    case "hint": if (S) { S.hint = m.hint; renderHint(); if (m.correct) beep(990, .25, "triangle"); } break;
+    case "chat": m.sys ? sysMsg(m.text, m.kind) : chatMsg(m); if (m.kind === "correct" && m.id !== S?.you) beep(740, .1); break;
+    case "op": applyOp(m.op); break;
+    case "replay": blank(); m.ops.forEach(applyOp); break;
+    case "clear": blank(); break;
+    case "turnEnd": turnEnd = m; break;
+    case "gameEnd": gameEnd = m; break;
+  }
+}
+
+function sysMsg(text, kind = "info") { addChat(`<div class="s ${kind}">${esc(text)}</div>`); }
+function chatMsg(m) { addChat(`<div class="m${m.secret ? " secret" : ""}"><b style="color:${m.color}">${esc(m.name)}:</b>${esc(m.text)}</div>`); }
+function addChat(html) {
+  const c = $("#chat"), stick = c.scrollTop + c.clientHeight >= c.scrollHeight - 30;
+  c.insertAdjacentHTML("beforeend", html);
+  while (c.children.length > 300) c.firstChild.remove();
+  if (stick) c.scrollTop = c.scrollHeight;
+}
+$("#chatform").onsubmit = (e) => { e.preventDefault(); const v = $("#msg").value.trim(); if (v) send({ t: "chat", text: v }); $("#msg").value = ""; };
+
+// ---------- render ----------
+const nameOf = (id) => S.players.find((p) => p.id === id)?.name ?? "?";
+function render() {
+  renderPlayers(); renderHint(); renderOverlay();
+  $("#roundlbl").textContent = S.phase === "lobby" ? "Lobby" : S.phase === "gameEnd" ? "Game over" : `Round ${S.round} of ${S.settings.rounds}`;
+  $("#roomlbl").innerHTML = `${S.isPublic ? "public room" : "private room"} <b>${S.code}</b>${me?.spectator ? " · watching" : ""}`;
+  $("#tools").classList.toggle("off", !canDraw());
+  cv.classList.toggle("can", canDraw());
+  const guessing = S.phase === "drawing" && S.drawerId !== S.you && !me?.guessed && !me?.spectator;
+  $("#msg").placeholder = guessing ? "Type your guess here…" : S.phase === "drawing" ? "Chat (only people who know the word see this)" : "Chat…";
+}
+function renderPlayers() {
+  const ranked = [...S.players].filter((p) => !p.spectator).sort((a, b) => b.score - a.score);
+  const specs = S.players.filter((p) => p.spectator);
+  const host = S.hostId === S.you;
+  $("#players").innerHTML = ranked.map((p, i) => {
+    const ai = p.kind === "claude" ? `<span class="tagai">AI</span>` : p.kind === "simple" ? `<span class="tagai simple">BOT</span>` : p.kind === "agent" ? `<span class="tagai">AGENT</span>` : "";
+    const cls = p.id === S.drawerId && S.phase !== "lobby" ? "drawing" : p.guessed ? "guessed" : "";
+    return `<div class="pl ${cls}">
+      <div class="rank">#${i + 1}</div>${face(p.color, p.face)}
+      <div><div class="nm">${esc(p.name)}${p.id === S.you ? " (you)" : ""}${ai}</div><div class="sc">${p.score} pts</div></div>
+      <div class="badges">${p.id === S.hostId ? "👑" : ""}${p.id === S.drawerId && S.phase !== "lobby" ? "✏️" : ""}${p.guessed ? "✔" : ""}</div>
+      ${host && p.id !== S.you ? `<button class="kick" data-kick="${p.id}">kick</button>` : ""}
+    </div>`;
+  }).join("") + (specs.length ? `<div class="spect">👀 watching: ${specs.map((p) => esc(p.name)).join(", ")}</div>` : "");
+}
+$("#players").onclick = (e) => { const id = e.target.dataset.kick; if (id && confirm("Kick this player?")) send({ t: "kick", id }); };
+function renderHint() {
+  const h = S.phase === "drawing" || S.phase === "turnEnd" ? S.hint : "";
+  $("#hint").textContent = h ? h.split("").join("") : "";
+  const words = h ? h.split(" ").map((w) => w.length).join(" ") : "";
+  $("#hintsub").textContent = S.phase === "drawing" ? (S.drawerId === S.you ? "draw this!" : me?.guessed ? "you got it!" : `${h.length} letters · ${words}`) :
+    S.phase === "choosing" ? `${nameOf(S.drawerId)} is choosing a word…` : "";
+}
+
+function renderOverlay() {
+  const ov = $("#ov");
+  const show = (html) => { ov.innerHTML = html; ov.classList.remove("hidden"); };
+  if (S.phase === "drawing") return ov.classList.add("hidden");
+  if (S.phase === "lobby") {
+    if (ov.contains(document.activeElement) && document.activeElement.tagName === "TEXTAREA") return;
+    const host = S.hostId === S.you, st = S.settings;
+    const link = location.origin + "/?r=" + S.code;
+    return show(`<div class="panel card" style="padding:18px">
+      <h2>${S.isPublic ? "Waiting for players…" : host ? "Room settings" : "Waiting for the host to start"}</h2>
+      ${S.isPublic ? `<p class="small" style="text-align:center">The game starts automatically once 2 players are here.</p>` : ""}
+      ${!S.isPublic ? `<div class="settings">
+        <label>Rounds<select id="sRounds" ${host ? "" : "disabled"}>${[1,2,3,4,5,6,8,10].map((n) => `<option ${n === st.rounds ? "selected" : ""}>${n}</option>`).join("")}</select></label>
+        <label>Draw time (s)<select id="sTime" ${host ? "" : "disabled"}>${[30,45,60,80,100,120,150,180,240].map((n) => `<option ${n === st.drawTime ? "selected" : ""}>${n}</option>`).join("")}</select></label>
+        <label>Hints<select id="sHints" ${host ? "" : "disabled"}>${[0,1,2,3,4,5].map((n) => `<option ${n === st.hints ? "selected" : ""}>${n}</option>`).join("")}</select></label>
+        <label>Max players<select id="sMax" ${host ? "" : "disabled"}>${[2,4,6,8,10,12,16,20].map((n) => `<option ${n === st.maxPlayers ? "selected" : ""}>${n}</option>`).join("")}</select></label>
+        ${host ? `<label class="full">Custom words (comma separated)<textarea id="sWords" rows="2">${esc(st.customWords.join(", "))}</textarea></label>
+        <label class="check"><input type="checkbox" id="sOnly" ${st.customOnly ? "checked" : ""}> Only custom words</label>` : ""}
+        <label class="check"><input type="checkbox" id="sAssist" ${st.agentAssist ? "checked" : ""} ${host ? "" : "disabled"}> Agent assist (bots see matching words)</label>
+      </div>
+      <div class="invite"><input type="text" readonly value="${link}" id="inv"><button id="copy" style="flex:0 0 auto">Copy link</button></div>
+      ${host ? `<div class="row"><button id="addClaude">+ Claude player</button><button id="addSimple" class="ghost">+ offline bot</button></div>` : ""}
+      ` : ""}
+      <div class="row">
+        <button class="ghost" id="watchToggle">${me?.spectator ? "Join as player" : "Just watch"}</button>
+        ${host && !S.isPublic ? `<button class="primary" id="start">Start game</button>` : ""}
+      </div>
+    </div>`), bindLobby();
+  }
+  if (S.phase === "choosing") {
+    if (S.drawerId === S.you && S.choices) {
+      show(`<div class="panel"><h2>Choose a word</h2><div class="choices">${S.choices.map((w) => `<button data-w="${esc(w)}">${esc(w)}</button>`).join("")}</div></div>`);
+      ov.querySelectorAll("[data-w]").forEach((b) => (b.onclick = () => send({ t: "choose", word: b.dataset.w })));
+    } else show(`<div class="panel" style="text-align:center">${face(S.players.find((p) => p.id === S.drawerId)?.color ?? "#ccc", S.players.find((p) => p.id === S.drawerId)?.face ?? 0, 80)}<h2>${esc(nameOf(S.drawerId))} is choosing a word…</h2></div>`);
+    return;
+  }
+  if (S.phase === "turnEnd" && turnEnd) {
+    const r = turnEnd;
+    return show(`<div class="panel"><h2>The word was <u>${esc(r.word || "—")}</u></h2><div class="results">${[...r.results].sort((a, b) => b.gained - a.gained).map((x) =>
+      `<div><span style="color:${x.color};font-weight:700">${esc(x.name)}${x.drawer ? " ✏️" : ""}</span><span class="${x.gained ? "plus" : "zero"}">+${x.gained}</span></div>`).join("")}</div></div>`);
+  }
+  if (S.phase === "gameEnd" && gameEnd) {
+    const r = gameEnd.ranking, top = [r[1], r[0], r[2]];
+    return show(`<div class="panel"><h2>🏆 ${esc(r[0]?.name ?? "")} wins!</h2><div class="podium">${top.map((p, i) => p ? `<div class="step">${face(p.color, p.face, 56)}<div><b>${esc(p.name)}</b></div><div class="small">${p.score} pts</div><div class="block" style="height:${[70, 110, 50][i]}px">${[2, 1, 3][i]}</div></div>` : "").join("")}</div>
+      <div class="results">${r.slice(3).map((p, i) => `<div><span>#${i + 4} ${esc(p.name)}</span><span>${p.score}</span></div>`).join("")}</div></div>`);
+  }
+  ov.classList.add("hidden");
+}
+function bindLobby() {
+  const pushSettings = () => send({ t: "settings", settings: {
+    rounds: +$("#sRounds").value, drawTime: +$("#sTime").value, hints: +$("#sHints").value, maxPlayers: +$("#sMax").value,
+    customWords: $("#sWords")?.value ?? "", customOnly: $("#sOnly")?.checked, agentAssist: $("#sAssist").checked } });
+  if (S.hostId === S.you && !S.isPublic) {
+    ["#sRounds", "#sTime", "#sHints", "#sMax", "#sOnly", "#sAssist"].forEach((s) => $(s) && ($(s).onchange = pushSettings));
+    $("#sWords") && ($("#sWords").onblur = pushSettings);
+    $("#start").onclick = () => { pushSettings(); send({ t: "start" }); };
+    $("#addClaude").onclick = () => send({ t: "addBot", kind: "claude" });
+    $("#addSimple").onclick = () => send({ t: "addBot", kind: "simple" });
+  }
+  $("#copy") && ($("#copy").onclick = () => { navigator.clipboard?.writeText($("#inv").value); $("#copy").textContent = "Copied!"; });
+  $("#watchToggle").onclick = () => send({ t: "spectate", on: !me?.spectator });
+}
+
+// clock
+let lastTick = -1;
+setInterval(() => {
+  if (!S) return;
+  const left = Math.max(0, Math.ceil((S.deadline - (Date.now() + clockOffset)) / 1000));
+  const show = S.phase === "drawing" || S.phase === "choosing";
+  $("#clock").textContent = show ? left : "–";
+  $("#clock").classList.toggle("low", S.phase === "drawing" && left <= 10);
+  if (S.phase === "drawing" && left <= 10 && left > 0 && left !== lastTick) { lastTick = left; beep(440, .05, "square", .03); }
+}, 200);
+</script>
+</body>
+</html>
