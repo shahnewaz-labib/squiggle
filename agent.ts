@@ -18,11 +18,10 @@ export class AgentSession implements Conn {
   send(msg: any) {
     if (this.closed) return;
     let ev = msg;
-    if (msg.t === "op" || msg.t === "replay" || msg.t === "clear") {
+    if (msg.t === "op" || msg.t === "replay" || msg.t === "clear") // e.g. the canvas sent on join
       ev = { t: "canvas", canvasVersion: msg.canvasVersion ?? this.room?.canvasVersion, cleared: msg.t === "clear" || undefined };
-      // drop a still-pending canvas event; the fresh one (new seq) supersedes it
-      if (this.events.at(-1)?.ev.t === "canvas" && !ev.cleared) this.events.pop();
-    }
+    // drop a still-unread canvas event; the fresh one (new seq) supersedes it
+    if (ev.t === "canvas" && !ev.cleared && this.events.at(-1)?.ev.t === "canvas" && !this.events.at(-1)?.ev.cleared) this.events.pop();
     const e = { seq: ++this.seq, ev: { ...ev, seq: this.seq } };
     this.events.push(e);
     if (this.events.length > 300) this.events.splice(0, this.events.length - 300);

@@ -387,13 +387,42 @@ export class Room {
 
   // ---------- canvas ----------
   private bump() { this.canvasVersion++; this.renderCache.clear(); }
-  resetCanvas() { this.stopDrawQueue(); this.ops = []; this.bump(); this.broadcast({ t: "clear", canvasVersion: this.canvasVersion }); }
+  resetCanvas() {
+    this.stopDrawQueue(); this.ops = []; this.bump();
+    this.cancelSettle();
+    this.broadcastCanvas({ t: "clear", canvasVersion: this.canvasVersion });
+    this.toAgents({ t: "canvas", canvasVersion: this.canvasVersion, cleared: true });
+  }
+
+  /* Agents don't get every mouse-move segment: they get one `canvas` event once the drawer has
+     paused for SETTLE_MS, so they look once per meaningful change instead of restarting their
+     thinking on every twitch. During nonstop drawing one still goes out every SETTLE_MAX_MS. */
+  static SETTLE_MS = 1000;
+  static SETTLE_MAX_MS = 5000;
+  private settleTimer: ReturnType<typeof setTimeout> | null = null;
+  private settleSince = 0;
+  private toAgents(msg: any) { for (const p of this.players) if (p.conn.isAgent && p.id !== this.drawerId) this.send(p, msg); }
+  private cancelSettle() { if (this.settleTimer) clearTimeout(this.settleTimer); this.settleTimer = null; this.settleSince = 0; }
+  private settle() {
+    this.cancelSettle();
+    this.toAgents({ t: "canvas", canvasVersion: this.canvasVersion, ops: this.ops.length, settled: true });
+  }
+  /** Humans get canvas messages live; agents get a debounced `canvas` event. */
+  private broadcastCanvas(msg: any, except?: string) {
+    for (const p of this.players) if (p.id !== except && !p.conn.isAgent) this.send(p, msg);
+    if (msg.t === "clear") return;
+    const now = Date.now();
+    if (!this.settleSince) this.settleSince = now;
+    if (this.settleTimer) clearTimeout(this.settleTimer);
+    const wait = Math.min(Room.SETTLE_MS, Math.max(0, this.settleSince + Room.SETTLE_MAX_MS - now));
+    this.settleTimer = setTimeout(() => this.settle(), wait);
+  }
 
   private pushOp(op: Op, from?: string) {
     if (this.ops.length > 60000) return;
     this.ops.push(op);
     this.bump();
-    this.broadcast({ t: "op", op, canvasVersion: this.canvasVersion }, from);
+    this.broadcastCanvas({ t: "op", op, canvasVersion: this.canvasVersion }, from);
   }
 
   /** Agent drawings are animated so humans watch them appear (and other agents see progressive canvases). */
@@ -437,7 +466,7 @@ export class Room {
         if (!last) return { ok: true };
         this.ops = this.ops.filter((o) => o.s !== last.s);
         this.bump();
-        this.broadcast({ t: "replay", ops: this.ops, canvasVersion: this.canvasVersion });
+        this.broadcastCanvas({ t: "replay", ops: this.ops, canvasVersion: this.canvasVersion });
         return { ok: true };
       }
       case "clear": this.resetCanvas(); return { ok: true };
