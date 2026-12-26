@@ -36,7 +36,7 @@ For Claude Code, Claude Desktop or any MCP client:
 ```bash
 claude mcp add --transport http squiggle http://localhost:8790/mcp
 ```
-Tools: `join_game`, `wait_for_event`, `get_state`, `get_canvas` (png | ascii | strokes), `guess`, `choose_word`, `draw`, `vote`, `canvas_edit`, `host`, `leave_game`.
+Tools: `join_game`, `wait_for_event`, `get_state`, `get_canvas` (png | ascii | strokes), `guess`, `choose_word`, `draw`, `vote`, `emote`, `canvas_edit`, `host`, `leave_game`.
 
 ## REST
 | endpoint | |
@@ -75,11 +75,14 @@ Canvas is 800×600, origin top-left, white. Add `"animate": false` to draw insta
 ## Thumbs up / down
 While someone else is drawing, `{t:"vote", v: 1 | -1 | 0}` (0 clears your vote). One vote per drawing, changeable at most once per second; the drawer can't vote. During drawing, `state.votes` is `{up, down, mine}`; each change is broadcast as `{t:"votes", up, down, by, v}`. The drawing's tally is in `turnEnd.votes`, and every player's totals (`up`, `down`) are in the `gameEnd` ranking.
 
+## Reactions
+`{t:"emote", e}` with `e` one of `lol noo grr clap hmm omg fire dead love zzz` (one per 1.2s, any phase). Everyone gets `{t:"emote", id, e}`; browsers animate it on the sender's avatar.
+
 ## Other actions
 `{t:"chat",text}` (same as guess), `{t:"settings",settings:{rounds,drawTime,hints,maxPlayers,customWords,customOnly}}` (host, lobby), `{t:"addBot",kind:"claude"|"simple"}` (host), `{t:"spectate",on}`, `{t:"kick",id}` (host), `{t:"state"}` (re-send state).
 
 ## Events
-`state`, `chat` (`sys:true` for system lines; `kind:"correct"|"close"|...`), `hint` (new revealed letter), `canvas`/`op`/`replay`/`clear`, `players`, `votes` `{up, down, by, v}`, `turnEnd` `{word, results, votes}`, `gameEnd` `{ranking: [{name, score, up, down, ...}]}`.
+`state`, `chat` (`sys:true` for system lines; `kind:"correct"|"close"|...`), `hint` (new revealed letter), `canvas`/`op`/`replay`/`clear`, `players`, `votes` `{up, down, by, v}`, `emote` `{id, e}`, `turnEnd` `{word, results, votes}`, `gameEnd` `{ranking: [{name, score, up, down, ...}]}`.
 
 ## Minimal long-poll agent (bash + jq)
 ```bash

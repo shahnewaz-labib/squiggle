@@ -125,7 +125,66 @@ input:focus, textarea:focus, select:focus { border-color: var(--ink); }
 @keyframes hop { 0%, 100% { transform: translateY(0); } 40% { transform: translateY(-7px) scaleY(1.04); } 60% { transform: translateY(0) scaleY(.94); } }
 @keyframes wiggle { 0%, 100% { transform: rotate(0); } 25% { transform: rotate(-7deg); } 75% { transform: rotate(7deg); } }
 @keyframes dance { 0%, 100% { transform: rotate(-10deg) translateY(0); } 50% { transform: rotate(10deg) translateY(-6px); } }
-@media (prefers-reduced-motion: reduce) { .av *, .floater, .confetti { animation: none !important; } }
+/* reactions */
+#emotes { position: absolute; left: 8px; top: 8px; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; pointer-events: none; z-index: 6; }
+.emote { position: relative; display: flex; align-items: center; gap: 2px; background: #fff; border: 2px solid var(--ink); border-radius: 18px 18px 18px 4px;
+         padding: 0 12px 0 2px; box-shadow: 0 3px 0 var(--ink); transform-origin: left bottom; animation: emIn .4s cubic-bezier(.3, 1.7, .5, 1) both, emOut .3s ease-in 2.4s forwards; }
+.emote .lbl { font-weight: 900; font-size: 15px; white-space: nowrap; line-height: 1.1; }
+@media (min-width: 600px) { .emote .lbl { font-size: 18px; } .emote .lbl small { font-size: 12px; } .emote .fx { font-size: 20px; } }
+.emote .lbl small { display: block; font-size: 11px; font-weight: 700; }
+.emote .fx { position: absolute; font-size: 17px; font-weight: 900; color: var(--accent); pointer-events: none; }
+@keyframes emIn { from { transform: scale(0) rotate(-14deg); } to { transform: scale(1) rotate(0); } }
+@keyframes emOut { to { transform: scale(0) translateY(-10px); opacity: 0; } }
+@keyframes fxUp { 0% { transform: translate(0, 6px) scale(.5); opacity: 0; } 20% { opacity: 1; } 100% { transform: translate(var(--dx, 0), -26px) scale(1.15); opacity: 0; } }
+@keyframes fxPop { 0%, 100% { transform: scale(.7) rotate(-8deg); } 50% { transform: scale(1.25) rotate(8deg); } }
+@keyframes drip { 0% { transform: translateY(0) scale(.6); opacity: 0; } 15% { opacity: 1; } 100% { transform: translateY(26px) scale(1); opacity: 0; } }
+@keyframes flicker { 0%, 100% { transform: scaleY(1) skewX(0); } 33% { transform: scaleY(1.25) skewX(-6deg); } 66% { transform: scaleY(.85) skewX(6deg); } }
+@keyframes orbit { from { transform: rotate(0) translateX(24px) rotate(0); } to { transform: rotate(360deg) translateX(24px) rotate(-360deg); } }
+@keyframes shake { 0%, 100% { transform: translateX(0) rotate(0); } 25% { transform: translateX(-2px) rotate(-6deg); } 75% { transform: translateX(2px) rotate(6deg); } }
+@keyframes tremble { 0%, 100% { transform: translate(0, 0); } 25% { transform: translate(-1.5px, 1px); } 50% { transform: translate(1.5px, -1px); } 75% { transform: translate(-1px, -1px); } }
+@keyframes droop { 0%, 100% { transform: translateY(0) scaleY(1); } 50% { transform: translateY(3px) scaleY(.93); } }
+@keyframes tilt { 0%, 100% { transform: rotate(-12deg); } 50% { transform: rotate(-4deg); } }
+@keyframes zoom { 0%, 100% { transform: scale(1); } 40% { transform: scale(1.18); } }
+@keyframes keel { 0%, 100% { transform: rotate(-15deg); } 50% { transform: rotate(15deg); } }
+@keyframes snooze { 0%, 100% { transform: translateY(0) rotate(-4deg); } 50% { transform: translateY(2px) rotate(4deg); } }
+.av.emo .bobber { transform-origin: 32px 48px; }
+.av.emo-lol .bobber { animation: shake .3s linear infinite; }
+.av.emo-noo .bobber { animation: droop 1s ease-in-out infinite; }
+.av.emo-grr .bobber { animation: tremble .12s linear infinite; }
+.av.emo-grr { filter: saturate(1.5) hue-rotate(-18deg) drop-shadow(0 0 4px rgba(232, 64, 42, .55)); }
+.av.emo-clap .bobber { animation: hop .45s ease-in-out infinite; }
+.av.emo-hmm .bobber { animation: tilt 1.6s ease-in-out infinite; }
+.av.emo-omg .bobber { animation: zoom .5s ease-in-out infinite; }
+.av.emo-fire .bobber { animation: hop .6s ease-in-out infinite; }
+.av.emo-dead .bobber { animation: keel 1.2s ease-in-out infinite; }
+.av.emo-love .bobber { animation: zoom .9s ease-in-out infinite; }
+.av.emo-zzz .bobber { animation: snooze 2s ease-in-out infinite; }
+.e-noo .fx { color: #3c9be8; animation: drip 1s ease-in infinite; }
+.e-noo .f0 { left: 14px; top: 30px; } .e-noo .f1 { left: 34px; top: 30px; animation-delay: .35s; } .e-noo .f2 { left: 24px; top: 34px; animation-delay: .7s; }
+.e-lol .fx, .e-omg .fx { animation: fxPop .5s ease-in-out infinite; }
+.e-lol .f0 { left: 38px; top: -10px; } .e-lol .f1 { left: -4px; top: -8px; animation-delay: .15s; } .e-lol .f2 { left: 40px; top: 34px; animation-delay: .3s; }
+.e-omg .f0 { left: 40px; top: -12px; } .e-omg .f1 { left: -6px; top: 6px; animation-delay: .2s; } .e-omg .f2 { left: 44px; top: 30px; animation-delay: .35s; }
+.e-grr .fx, .e-love .fx, .e-hmm .fx, .e-zzz .fx, .e-clap .fx { animation: fxUp 1.2s ease-out infinite; }
+.e-grr .f0 { left: 40px; top: -6px; animation: fxPop .35s infinite; } .e-grr .f1 { left: -4px; top: 0; --dx: -10px; } .e-grr .f2 { left: 44px; top: 4px; --dx: 10px; animation-delay: .5s; }
+.e-love .f0 { left: 36px; top: -4px; } .e-love .f1 { left: 2px; top: 0; --dx: -8px; animation-delay: .4s; } .e-love .f2 { left: 22px; top: -8px; --dx: 6px; animation-delay: .8s; }
+.e-hmm .fx { color: var(--blue); } .e-hmm .f0 { left: 40px; top: -6px; } .e-hmm .f1 { left: 46px; top: 6px; animation-delay: .4s; } .e-hmm .f2 { left: 34px; top: -2px; animation-delay: .8s; }
+.e-zzz .fx { color: var(--blue); } .e-zzz .f0 { left: 38px; top: -2px; --dx: 10px; } .e-zzz .f1 { left: 44px; top: 4px; --dx: 14px; animation-delay: .4s; font-size: 13px; } .e-zzz .f2 { left: 34px; top: 2px; --dx: 8px; animation-delay: .8s; font-size: 11px; }
+.e-clap .f0 { left: 30px; top: 30px; animation: fxPop .3s infinite; font-size: 20px; } .e-clap .f1 { left: -2px; top: -2px; animation-delay: .3s; } .e-clap .f2 { left: 42px; top: -6px; animation-delay: .7s; }
+.e-fire .fx { animation: flicker .35s ease-in-out infinite; transform-origin: bottom center; }
+.e-fire .f0 { left: 2px; top: 34px; } .e-fire .f1 { left: 20px; top: 38px; animation-delay: .12s; font-size: 20px; } .e-fire .f2 { left: 40px; top: 34px; animation-delay: .24s; }
+.e-dead .f0 { left: 40px; top: -8px; animation: fxPop .7s infinite; } .e-dead .f1, .e-dead .f2 { left: 22px; top: 2px; font-size: 12px; color: #e8b100; animation: orbit 1.4s linear infinite; } .e-dead .f2 { animation-delay: -.7s; }
+#chatbox { position: relative; }
+#chatform { display: flex; gap: 6px; align-items: center; }
+#emoteBtn { flex: 0 0 auto; width: 40px; height: 38px; padding: 0; font-size: 20px; box-shadow: none; border-color: var(--line); }
+#emoteBtn.on { border-color: var(--ink); background: var(--paper2); }
+#emotePicker { position: absolute; left: 6px; right: 6px; bottom: 58px; z-index: 8; padding: 8px; display: grid; gap: 6px; animation: emIn .25s cubic-bezier(.3, 1.6, .5, 1); transform-origin: left bottom; }
+#emotePicker .grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; }
+#emotePicker .grid button { padding: 2px 0 3px; box-shadow: none; border-color: var(--line); display: grid; justify-items: center; font-size: 10px; font-weight: 800; line-height: 1; }
+#emotePicker .grid button:hover { border-color: var(--ink); background: var(--paper2); }
+#emotePicker .grid button kbd { font: inherit; color: var(--muted); }
+#emotePicker .foot { display: flex; justify-content: space-between; align-items: center; font-size: 12px; color: var(--muted); }
+#emotePicker .foot button { padding: 3px 8px; font-size: 12px; box-shadow: none; border-width: 1px; }
+@media (prefers-reduced-motion: reduce) { .av *, .floater, .confetti, .emote, .emote *, .av.emo .bobber { animation: none !important; } .emote { animation: emOut .3s ease-in 2.4s forwards !important; } }
 .overlay { position: absolute; inset: 0; display: grid; place-items: center; background: rgba(251,246,236,.92); border-radius: var(--r); padding: 18px; overflow: auto; }
 .panel { width: min(560px, 100%); display: grid; gap: 12px; }
 .panel h2 { margin: 0; text-align: center; }
@@ -273,6 +332,7 @@ input:focus, textarea:focus, select:focus { border-color: var(--ink); }
       <div id="canvaswrap">
         <div id="boardbox">
           <canvas id="board" width="800" height="600"></canvas>
+          <div id="emotes" aria-live="polite"></div>
           <div id="votebar" class="hidden">
             <button id="vUp" title="Like this drawing">👍 <b id="vUpN">0</b></button>
             <button id="vDown" title="Not feeling it">👎 <b id="vDownN">0</b></button>
@@ -294,7 +354,8 @@ input:focus, textarea:focus, select:focus { border-color: var(--ink); }
     </div>
     <div id="chatbox" class="card">
       <div id="chat"></div>
-      <form id="chatform"><input id="msg" type="text" maxlength="100" placeholder="Type your guess here…" autocomplete="off"></form>
+      <div id="emotePicker" class="card hidden"></div>
+      <form id="chatform"><button type="button" id="emoteBtn" title="Reactions (keys 1-0)" aria-label="Reactions">😀</button><input id="msg" type="text" maxlength="100" placeholder="Type your guess here…" autocomplete="off"></form>
     </div>
   </div>
 </section>
@@ -311,7 +372,7 @@ const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&l
 $("#logo").innerHTML = [..."squiggle"].map((c, i) => `<span style="--rot:${(i % 2 ? 1 : -1) * (2 + (i * 7) % 5)}deg;--c:${COLORS[i % 8]}">${c}</span>`).join("");
 
 // ---------- avatars (public/avatar.js) ----------
-const face = (p, size = 40, mood = "") => Avatar.render(p, size, mood);
+const face = (p, size = 40, mood = "", over = null) => Avatar.render(p, size, mood, over);
 
 // ---------- home ----------
 const prefs = JSON.parse(localStorage.getItem("squiggle") || "{}");
@@ -456,6 +517,67 @@ const castVote = (v) => { if (!S?.votes) return; const nv = S.votes.mine === v ?
 $("#vUp").onclick = () => castVote(1);
 $("#vDown").onclick = () => castVote(-1);
 
+// ---------- reactions (your own avatar performs them) ----------
+const EMOTES = {
+  lol:  { label: "LOL!",     over: { eyes: 3, mouth: 5 }, fx: ["😂", "HA", "HA"] },
+  noo:  { label: "Noooo",    over: { eyes: 2, mouth: 1 }, fx: ["💧", "💧", "💧"] },
+  grr:  { label: "Grrr!",    over: { eyes: 0, mouth: 6 }, fx: ["💢", "💨", "💨"] },
+  clap: { label: "Bravo!",   over: { eyes: 3, mouth: 0 }, fx: ["👏", "✨", "✨"] },
+  hmm:  { label: "Hmm…",     over: { eyes: 0, mouth: 3 }, fx: ["?", "?", "?"] },
+  omg:  { label: "OMG",      over: { eyes: 1, mouth: 1 }, fx: ["‼️", "⚡", "⚡"] },
+  fire: { label: "On fire",  over: { eyes: 7, mouth: 5 }, fx: ["🔥", "🔥", "🔥"] },
+  dead: { label: "I'm dead", over: { eyes: 6, mouth: 7 }, fx: ["💀", "★", "★"] },
+  love: { label: "Love it",  over: { eyes: 8, mouth: 0 }, fx: ["❤️", "💕", "❤️"] },
+  zzz:  { label: "Zzz",      over: { eyes: 2, mouth: 2 }, fx: ["z", "z", "z"] },
+};
+const EMOTE_KEYS = Object.keys(EMOTES);
+const emoting = {}; // playerId -> emote key, while their avatar is reacting
+let emotesMuted = localStorage.getItem("squiggle_mute_emotes") === "1";
+const emoteFace = (p, e, size) => face(p, size, `emo emo-${e}`, EMOTES[e].over);
+
+function showEmote(id, e) {
+  const p = S?.players.find((x) => x.id === id);
+  if (!p || !EMOTES[e]) return;
+  if (emotesMuted && id !== S.you) return;
+  const d = EMOTES[e], box = $("#emotes");
+  const el = document.createElement("div");
+  el.className = "emote e-" + e;
+  el.innerHTML = `${emoteFace(p, e, innerWidth < 600 ? 50 : 68)}${d.fx.map((f, i) => `<span class="fx f${i}">${f}</span>`).join("")}<div class="lbl">${d.label}<small style="color:${p.color}">${esc(p.name)}</small></div>`;
+  box.appendChild(el);
+  while (box.children.length > 3) box.firstChild.remove();
+  setTimeout(() => el.remove(), 2800);
+  emoting[id] = e; renderPlayers();
+  clearTimeout(showEmote.t?.[id]); (showEmote.t ??= {})[id] = setTimeout(() => { delete emoting[id]; if (S) renderPlayers(); }, 2700);
+  beep(e === "noo" || e === "dead" ? 330 : 780, .06, "triangle", .04);
+}
+function sendEmote(e) { send({ t: "emote", e }); closePicker(); }
+function renderPicker() {
+  const meP = S?.players.find((p) => p.id === S.you) ?? { color: COLORS[myColor], avatar: myAvatar, id: "me" };
+  $("#emotePicker").innerHTML = `<div class="grid">${EMOTE_KEYS.map((k, i) =>
+    `<button type="button" data-e="${k}" title="${EMOTES[k].label} (${(i + 1) % 10})">${emoteFace(meP, k, 34)}<span>${EMOTES[k].label}</span><kbd>${(i + 1) % 10}</kbd></button>`).join("")}</div>
+    <div class="foot"><span>Keys 1–0 send reactions</span><button type="button" id="muteEmotes">${emotesMuted ? "🔇 Others muted" : "🔊 Mute others"}</button></div>`;
+}
+function closePicker() { $("#emotePicker").classList.add("hidden"); $("#emoteBtn").classList.remove("on"); }
+$("#emoteBtn").onclick = (e) => {
+  e.stopPropagation();
+  const pk = $("#emotePicker");
+  if (pk.classList.contains("hidden")) { renderPicker(); pk.classList.remove("hidden"); $("#emoteBtn").classList.add("on"); } else closePicker();
+};
+$("#emotePicker").onclick = (e) => {
+  e.stopPropagation();
+  const b = e.target.closest("button"); if (!b) return;
+  if (b.id === "muteEmotes") { emotesMuted = !emotesMuted; localStorage.setItem("squiggle_mute_emotes", emotesMuted ? "1" : "0"); renderPicker(); return; }
+  if (b.dataset.e) sendEmote(b.dataset.e);
+};
+document.addEventListener("click", closePicker);
+addEventListener("keydown", (e) => {
+  if (e.key === "Escape") return closePicker();
+  const tag = document.activeElement?.tagName;
+  if (!S || tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || e.ctrlKey || e.metaKey || e.altKey) return;
+  const i = "1234567890".indexOf(e.key);
+  if (i >= 0) sendEmote(EMOTE_KEYS[i]);
+});
+
 function confetti(el, n = 70) {
   for (let i = 0; i < n; i++) {
     const c = document.createElement("div");
@@ -509,6 +631,7 @@ function onMsg(m) {
     case "clear": blank(); break;
     case "turnEnd": turnEnd = m; break;
     case "gameEnd": gameEnd = m; break;
+    case "emote": showEmote(m.id, m.e); break;
     case "votes":
       if (S?.votes) { S.votes.up = m.up; S.votes.down = m.down; if (m.by === S.you) S.votes.mine = m.v; renderVotes(); }
       if (m.v) { floatThumb(m.v); if (S?.drawerId === S?.you) beep(m.v > 0 ? 1040 : 300, .08, "triangle", .05); }
@@ -545,7 +668,7 @@ function renderPlayers() {
     const ai = p.kind === "claude" ? `<span class="tagai">AI</span>` : p.kind === "simple" ? `<span class="tagai simple">BOT</span>` : p.kind === "agent" ? `<span class="tagai">AGENT</span>` : "";
     const cls = p.id === S.drawerId && S.phase !== "lobby" ? "drawing" : p.guessed ? "guessed" : "";
     return `<div class="pl ${cls}">
-      <div class="rank">#${i + 1}</div>${face(p, 44, p.id === S.drawerId && S.phase === "drawing" ? "drawing" : p.guessed ? "happy" : "")}
+      <div class="rank">#${i + 1}</div>${emoting[p.id] ? emoteFace(p, emoting[p.id], 44) : face(p, 44, p.id === S.drawerId && S.phase === "drawing" ? "drawing" : p.guessed ? "happy" : "")}
       <div><div class="nm">${esc(p.name)}${p.id === S.you ? " (you)" : ""}${ai}</div><div class="sc">${p.score} pts</div></div>
       <div class="badges">${p.id === S.hostId ? "👑" : ""}${p.id === S.drawerId && S.phase !== "lobby" ? "✏️" : ""}${p.guessed ? "✔" : ""}</div>
       ${host && p.id !== S.you ? `<button class="kick" data-kick="${p.id}">kick</button>` : ""}

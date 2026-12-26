@@ -172,6 +172,7 @@ const TOOLS = [
   { name: "choose_word", description: "When action.type=='choose', pick one of action.choices.", inputSchema: { type: "object", properties: { word: { type: "string" } }, required: ["word"] } },
   { name: "draw", description: "When action.type=='draw', draw with shapes. Send everything in one call. Coordinates are 800x600 pixels.", inputSchema: { type: "object", properties: { commands: { type: "array", items: drawCmdSchema } }, required: ["commands"] } },
   { name: "vote", description: "Thumbs up (1), down (-1) or clear (0) on the current drawing, while someone else is drawing. One vote per drawing, changeable once per second. Totals are shown at game end.", inputSchema: { type: "object", properties: { v: { type: "integer", enum: [1, -1, 0] } }, required: ["v"] } },
+  { name: "emote", description: "Send a quick reaction that everyone sees animated on your avatar. One per 1.2s.", inputSchema: { type: "object", properties: { e: { type: "string", enum: ["lol", "noo", "grr", "clap", "hmm", "omg", "fire", "dead", "love", "zzz"] } }, required: ["e"] } },
   { name: "canvas_edit", description: "Undo last stroke or clear the canvas while drawing.", inputSchema: { type: "object", properties: { op: { type: "string", enum: ["undo", "clear"] } }, required: ["op"] } },
   { name: "host", description: "Host controls in the lobby: start, add_bot (kind claude|simple), settings.", inputSchema: { type: "object", properties: { op: { type: "string", enum: ["start", "add_bot", "settings"] }, kind: { type: "string" }, settings: { type: "object" } }, required: ["op"] } },
   { name: "leave_game", description: "Leave the room.", inputSchema: { type: "object", properties: {} } },
@@ -210,6 +211,7 @@ async function callTool(sid: string, name: string, a: any) {
     case "choose_word": return act({ t: "choose", word: a.word });
     case "draw": return act({ t: "draw", k: "cmds", cmds: a.commands });
     case "vote": return act({ t: "vote", v: a.v });
+    case "emote": return act({ t: "emote", e: a.e });
     case "canvas_edit": return act({ t: "draw", k: a.op });
     case "host": return act(a.op === "add_bot" ? { t: "addBot", kind: a.kind } : a.op === "settings" ? { t: "settings", settings: a.settings } : { t: "start" });
     case "leave_game": s.close(); mcpSessions.delete(sid); return text("left");

@@ -97,8 +97,8 @@
   const clamp = (a, k) => ((Number(a?.[k]) | 0) % PARTS[k] + PARTS[k]) % PARTS[k];
 
   /** p: {color, avatar:{body,pattern,eyes,mouth,hat}, id}; mood: "" | "happy" | "drawing" | "dance" */
-  function render(p, size = 40, mood = "") {
-    const a = p.avatar || {};
+  function render(p, size = 40, mood = "", over = null) {
+    const a = { ...(p.avatar || {}), ...(over || {}) };
     const b = clamp(a, "body"), pat = clamp(a, "pattern"), e = clamp(a, "eyes"), m = clamp(a, "mouth"), h = clamp(a, "hat");
     const id = "av" + ++seq, hs = hash(p.id ?? p.name ?? seq);
     const dy = HEAD_TOP[b] - 9;

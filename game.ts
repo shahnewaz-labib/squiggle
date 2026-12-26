@@ -28,7 +28,11 @@ export interface Player {
   up: number;
   down: number;
   lastVote: number;
+  lastEmote: number;
 }
+
+/** Quick reactions (the client animates them with the sender's own avatar). */
+export const EMOTES = ["lol", "noo", "grr", "clap", "hmm", "omg", "fire", "dead", "love", "zzz"] as const;
 
 /** Parts-based avatar; each field indexes a part list drawn by the client. */
 export interface Avatar { body: number; pattern: number; eyes: number; mouth: number; hat: number }
@@ -164,7 +168,7 @@ export class Room {
   }
 
   add(conn: Conn, o: { id: string; name: string; color: string; avatar: Avatar; kind: Kind; spectator: boolean }) {
-    const p: Player = { ...o, score: 0, turnScore: 0, guessed: false, wrong: new Set(), conn, up: 0, down: 0, lastVote: 0 };
+    const p: Player = { ...o, score: 0, turnScore: 0, guessed: false, wrong: new Set(), conn, up: 0, down: 0, lastVote: 0, lastEmote: 0 };
     this.players.push(p);
     if (!this.hostId && p.kind !== "claude" && p.kind !== "simple") this.hostId = p.id;
     this.sys(`${p.name} ${p.spectator ? "is watching" : "joined"}`, "join");
@@ -444,6 +448,15 @@ export class Room {
       case "chat": case "guess": this.guess(p, String(msg.text ?? "")); return { ok: true, correct: p.guessed };
       case "draw": return this.draw(p, msg);
       case "vote": return this.vote(p, msg.v);
+      case "emote": {
+        const e = String(msg.e);
+        if (!(EMOTES as readonly string[]).includes(e)) return { ok: false, error: "emote must be one of " + EMOTES.join(", ") };
+        const now = Date.now();
+        if (now - p.lastEmote < 1200) return { ok: false, error: "slow down: one emote per 1.2s" };
+        p.lastEmote = now;
+        this.broadcast({ t: "emote", id: p.id, e });
+        return { ok: true };
+      }
       case "choose":
         if (p.id !== this.drawerId || this.phase !== "choosing") return { ok: false, error: "not choosing" };
         if (!this.choices.includes(String(msg.word))) return { ok: false, error: "word must be one of " + this.choices.join(", ") };
