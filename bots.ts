@@ -122,7 +122,8 @@ class Bot {
 
   simpleGuess() {
     const a = this.room.actionFor(this.s.player) as any;
-    const pool: string[] = a.candidates?.length ? a.candidates : WORDS.filter((w) => w.length === a.length && !a.wrong.includes(w));
+    // No vision and no word list from the server: a naive guess of the right length (what a human sees: the hint).
+    const pool = WORDS.filter((w) => w.length === a.length && !a.wrong.includes(w));
     return pool.length ? rand(pool) : null;
   }
 
@@ -135,7 +136,6 @@ class Bot {
       { type: "text", text: [
         `Word pattern: "${a.hint}" (${a.length} chars; _ = hidden letter, spaces are real).`,
         a.wrong.length ? `Already guessed wrong (don't repeat): ${a.wrong.join(", ")}` : "",
-        a.candidates?.length ? `Likely candidates that fit the pattern: ${a.candidates.join(", ")}` : "",
         `${secs}s left. The drawing may be unfinished.`,
       ].filter(Boolean).join("\n") },
     ], "You are playing a draw-and-guess game. Look at the doodle and give your single best guess for the word. It must match the pattern length.");

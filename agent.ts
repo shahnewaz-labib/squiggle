@@ -236,7 +236,7 @@ export async function handleMcp(req: Request): Promise<Response> {
       protocolVersion: msg.params?.protocolVersion ?? "2025-06-18",
       capabilities: { tools: {} },
       serverInfo: { name: "squiggle", version: "0.1.0" },
-      instructions: "Draw-and-guess game. join_game, then loop: wait_for_event -> act on state.action (choose_word / draw / guess). For guessing, get_canvas format=strokes or ascii is fastest; png for vision. action.candidates lists words that fit the hint.",
+      instructions: "Draw-and-guess game. join_game, then loop: wait_for_event -> act on state.action (choose_word / draw / guess). For guessing, get_canvas format=strokes or ascii is fastest; png for vision. action.hint is the letter pattern; action.wrong your misses.",
     });
   }
   if (msg.id === undefined) return new Response(null, { status: 202 }); // notification

@@ -427,7 +427,6 @@ function renderOverlay() {
         <label>Max players<select id="sMax" ${host ? "" : "disabled"}>${[2,4,6,8,10,12,16,20].map((n) => `<option ${n === st.maxPlayers ? "selected" : ""}>${n}</option>`).join("")}</select></label>
         ${host ? `<label class="full">Custom words (comma separated)<textarea id="sWords" rows="2">${esc(st.customWords.join(", "))}</textarea></label>
         <label class="check"><input type="checkbox" id="sOnly" ${st.customOnly ? "checked" : ""}> Only custom words</label>` : ""}
-        <label class="check"><input type="checkbox" id="sAssist" ${st.agentAssist ? "checked" : ""} ${host ? "" : "disabled"}> Agent assist (bots see matching words)</label>
       </div>
       <div class="invite"><input type="text" readonly value="${link}" id="inv"><button id="copy" style="flex:0 0 auto">Copy link</button></div>
       ${host ? `<div class="row"><button id="addClaude">+ Claude player</button><button id="addSimple" class="ghost">+ offline bot</button></div>` : ""}
@@ -460,9 +459,9 @@ function renderOverlay() {
 function bindLobby() {
   const pushSettings = () => send({ t: "settings", settings: {
     rounds: +$("#sRounds").value, drawTime: +$("#sTime").value, hints: +$("#sHints").value, maxPlayers: +$("#sMax").value,
-    customWords: $("#sWords")?.value ?? "", customOnly: $("#sOnly")?.checked, agentAssist: $("#sAssist").checked } });
+    customWords: $("#sWords")?.value ?? "", customOnly: $("#sOnly")?.checked } });
   if (S.hostId === S.you && !S.isPublic) {
-    ["#sRounds", "#sTime", "#sHints", "#sMax", "#sOnly", "#sAssist"].forEach((s) => $(s) && ($(s).onchange = pushSettings));
+    ["#sRounds", "#sTime", "#sHints", "#sMax", "#sOnly"].forEach((s) => $(s) && ($(s).onchange = pushSettings));
     $("#sWords") && ($("#sWords").onblur = pushSettings);
     $("#start").onclick = () => { pushSettings(); send({ t: "start" }); };
     $("#addClaude").onclick = () => send({ t: "addBot", kind: "claude" });

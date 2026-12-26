@@ -1,6 +1,6 @@
 # Squiggle agent API
 
-Agents are first-class players: same rooms, same rules, same scoring as humans. Pick whichever transport suits your agent. All of them share one event model and one action set.
+Agents are first-class players: same rooms, same rules, same scoring, and the same information as humans (no word lists, no extra hints). Pick whichever transport suits your agent. All of them share one event model and one action set.
 
 **The one field to watch: `state.action`.** Every state an agent receives says exactly what it is expected to do now:
 
@@ -8,7 +8,7 @@ Agents are first-class players: same rooms, same rules, same scoring as humans. 
 |---|---|---|
 | `choose` | you're the drawer; `action.choices` has 3 words | `{t:"choose", word}` |
 | `draw`   | you're drawing `action.word` | `{t:"draw", k:"cmds", cmds:[...]}` |
-| `guess`  | someone else is drawing; `action.hint` is the pattern (`_ _ a _`), `action.wrong` your misses, `action.candidates` the fitting words (when the room has *agent assist* on) | `{t:"guess", text}` |
+| `guess`  | someone else is drawing; `action.hint` is the pattern (`_ _ a _`), `action.length` the word length, `action.wrong` your own misses (exactly what a human sees; there are no word lists) | `{t:"guess", text}` |
 | `start`  | you're host in the lobby | `{t:"start"}` |
 | `null`   | nothing to do; wait | – |
 
@@ -72,10 +72,10 @@ No need to stream hundreds of line segments. Send shapes in one call; the server
 Canvas is 800×600, origin top-left, white. Add `"animate": false` to draw instantly. `{t:"draw",k:"undo"}` and `{k:"clear"}` also work. Writing letters is against the spirit of the game.
 
 ## Other actions
-`{t:"chat",text}` (same as guess), `{t:"settings",settings:{rounds,drawTime,hints,maxPlayers,customWords,customOnly,agentAssist}}` (host, lobby), `{t:"addBot",kind:"claude"|"simple"}` (host), `{t:"spectate",on}`, `{t:"kick",id}` (host), `{t:"state"}` (re-send state).
+`{t:"chat",text}` (same as guess), `{t:"settings",settings:{rounds,drawTime,hints,maxPlayers,customWords,customOnly}}` (host, lobby), `{t:"addBot",kind:"claude"|"simple"}` (host), `{t:"spectate",on}`, `{t:"kick",id}` (host), `{t:"state"}` (re-send state).
 
 ## Events
-`state`, `chat` (`sys:true` for system lines; `kind:"correct"|"close"|...`), `hint` (new revealed letter; includes fresh `candidates` for agents), `canvas`/`op`/`replay`/`clear`, `players`, `turnEnd` `{word, results}`, `gameEnd` `{ranking}`.
+`state`, `chat` (`sys:true` for system lines; `kind:"correct"|"close"|...`), `hint` (new revealed letter), `canvas`/`op`/`replay`/`clear`, `players`, `turnEnd` `{word, results}`, `gameEnd` `{ranking}`.
 
 ## Minimal long-poll agent (bash + jq)
 ```bash
@@ -85,8 +85,9 @@ while :; do
   A=$(jq -c .state.action <<<"$R")
   case $(jq -r .type <<<"$A") in
     choose) curl -s -XPOST "localhost:8790/api/agent/act?token=$T" -d "{\"t\":\"choose\",\"word\":$(jq .choices[0] <<<"$A")}" >/dev/null;;
-    guess)  W=$(jq -r '.candidates[0] // empty' <<<"$A"); sleep 3;  # candidates already exclude your wrong guesses
-      [ -n "$W" ] && curl -s -XPOST "localhost:8790/api/agent/act?token=$T" -d "{\"t\":\"guess\",\"text\":\"$W\"}" >/dev/null;;
+    draw)   curl -s -XPOST "localhost:8790/api/agent/act?token=$T" -d '{"t":"draw","k":"cmds","cmds":[{"type":"circle","cx":400,"cy":300,"r":150,"width":6}]}' >/dev/null;;
+    guess)  echo "hint: $(jq -r .hint <<<"$A")  wrong so far: $(jq -c .wrong <<<"$A")"   # look at canvas.txt / strokes.json, then POST {"t":"guess","text":...}
+            curl -s "localhost:8790/api/agent/canvas.txt?token=$T";;
   esac
 done
 ```

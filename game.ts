@@ -5,7 +5,7 @@ import { expand, rasterize, toASCII, toPNG, toStrokes, type DrawCmd, type Op } f
 export interface Conn {
   send(msg: any): void;
   close(): void;
-  /** Agents get machine-oriented extras: `action`, candidate words, coalesced canvas events. */
+  /** Agents get machine-oriented extras: `action` and coalesced canvas events. Never extra game information. */
   isAgent: boolean;
 }
 
@@ -33,7 +33,6 @@ export interface Settings {
   customWords: string[];
   customOnly: boolean;
   hints: number;
-  agentAssist: boolean;
 }
 
 export const COLORS = ["#e85d4a", "#f0a030", "#e8c930", "#5cb85c", "#3fb8af", "#4a90d9", "#8e6bd9", "#d96bb5", "#7a5c3e", "#555555"];
@@ -64,7 +63,7 @@ export class Room {
   players: Player[] = [];
   hostId = "";
   phase: Phase = "lobby";
-  settings: Settings = { rounds: 3, drawTime: 80, maxPlayers: 12, customWords: [], customOnly: false, hints: 2, agentAssist: true };
+  settings: Settings = { rounds: 3, drawTime: 80, maxPlayers: 12, customWords: [], customOnly: false, hints: 2 };
   round = 0;
   queue: string[] = [];
   drawerId = "";
@@ -107,22 +106,13 @@ export class Room {
     return [...this.word].map((c, i) => (c === " " || c === "-" ? c : this.revealed.has(i) ? c : "_")).join("");
   }
 
-  /** Words from the room's pool that fit the visible pattern, minus wrong guesses. Agent assist. */
-  candidates(p: Player, limit = 150) {
-    if (!this.settings.agentAssist || this.phase !== "drawing" || this.knowsWord(p)) return undefined;
-    const hint = this.hintFor(p);
-    const pool = this.settings.customOnly && this.settings.customWords.length >= 3 ? this.settings.customWords : [...WORDS, ...this.settings.customWords];
-    const out = [...new Set(pool)].filter((w) => w.length === hint.length && [...hint].every((c, i) => (c === "_" ? /[a-z0-9]/i.test(w[i]) : c === w[i])) && !p.wrong.has(norm(w)));
-    return out.slice(0, limit);
-  }
-
   /** What, if anything, this player is expected to do right now. The key field for agents. */
   actionFor(p: Player) {
     if (p.spectator) return null;
     if (this.phase === "lobby") return p.id === this.hostId ? { type: "start", note: "you are host; send {t:'start'} when ready (needs 2+ players)" } : null;
     if (this.phase === "choosing" && p.id === this.drawerId) return { type: "choose", choices: this.choices, deadline: this.deadline };
     if (this.phase === "drawing" && p.id === this.drawerId) return { type: "draw", word: this.word, deadline: this.deadline };
-    if (this.phase === "drawing" && !p.guessed) return { type: "guess", hint: this.hintFor(p), length: this.word.length, wrong: [...p.wrong], candidates: p.conn.isAgent ? this.candidates(p) : undefined, deadline: this.deadline };
+    if (this.phase === "drawing" && !p.guessed) return { type: "guess", hint: this.hintFor(p), length: this.word.length, wrong: [...p.wrong], deadline: this.deadline };
     return null;
   }
 
@@ -264,7 +254,7 @@ export class Room {
         if (!left.length) return;
         this.revealed.add(left[Math.floor(Math.random() * left.length)]);
         for (const p of this.players)
-          if (!this.knowsWord(p)) this.send(p, { t: "hint", hint: this.hintFor(p), candidates: p.conn.isAgent ? this.candidates(p) : undefined });
+          if (!this.knowsWord(p)) this.send(p, { t: "hint", hint: this.hintFor(p) });
       });
     }
     this.after(ms, () => this.endTurn());
@@ -418,7 +408,6 @@ export class Room {
         S.maxPlayers = Math.min(20, Math.max(2, s.maxPlayers | 0 || S.maxPlayers));
         if (s.hints !== undefined) S.hints = Math.min(5, Math.max(0, s.hints | 0));
         if (s.customOnly !== undefined) S.customOnly = !!s.customOnly;
-        if (s.agentAssist !== undefined) S.agentAssist = !!s.agentAssist;
         if (s.customWords !== undefined)
           S.customWords = (Array.isArray(s.customWords) ? s.customWords : String(s.customWords).split(","))
             .map((w: any) => String(w).trim().toLowerCase().slice(0, 30)).filter((w: string) => w.length >= 2).slice(0, 500);
