@@ -641,6 +641,21 @@ addEventListener("keydown", (e) => {
   if (i >= 0) sendEmote(EMOTE_KEYS[i]);
 });
 
+// Type anywhere to chat: a letter (or Enter) with nothing else focused jumps into the chat box and
+// lands there. Digits stay reaction shortcuts; the drawer keeps the B/F/E tool keys during their turn.
+addEventListener("keydown", (e) => {
+  if (!S || e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return;
+  const el = document.activeElement, tag = el?.tagName;
+  if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || el?.isContentEditable) return;
+  if (canDraw()) return;
+  const msg = $("#msg");
+  if (msg.disabled || msg.offsetParent === null) return;
+  if (e.key === "Enter") { e.preventDefault(); msg.focus(); return; }
+  if (e.key.length !== 1 || /[0-9 ]/.test(e.key)) return;
+  closePicker();
+  msg.focus(); // the browser then types this key into the box
+});
+
 function confetti(el, n = 70) {
   for (let i = 0; i < n; i++) {
     const c = document.createElement("div");
