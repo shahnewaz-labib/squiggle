@@ -3,6 +3,7 @@ import type { ServerWebSocket } from "bun";
 import { joinRoom, type Conn, type Player, type Room } from "./game";
 import { handleApi, handleMcp } from "./agent";
 import { botStatus } from "./bots";
+import QRCode from "qrcode";
 
 const PORT = Number(process.env.PORT ?? 8790);
 const PUBLIC = import.meta.dir + "/public";
@@ -20,6 +21,13 @@ Bun.serve<WSData>({
       return new Response("upgrade failed", { status: 400 });
     }
     if (url.pathname === "/mcp") return handleMcp(req);
+    const qr = /^\/qr\/([A-Z0-9]{6})\.svg$/.exec(url.pathname);
+    if (qr) { // invite QR for a room; behind the edge proxy the public scheme comes from X-Forwarded-Proto
+      const proto = req.headers.get("x-forwarded-proto") ?? url.protocol.replace(":", "");
+      const link = `${proto}://${req.headers.get("host") ?? url.host}/?r=${qr[1]}`;
+      const svg = await QRCode.toString(link, { type: "svg", margin: 1, errorCorrectionLevel: "M", color: { dark: "#2b2620", light: "#ffffff" } });
+      return new Response(svg, { headers: { "content-type": "image/svg+xml", "cache-control": "public, max-age=3600" } });
+    }
     if (url.pathname === "/api/bots") return Response.json(botStatus());
     if (url.pathname.startsWith("/api/")) return (await handleApi(req, url)) ?? new Response("not found", { status: 404 });
     if (url.pathname === "/AGENTS.md") return new Response(Bun.file(ROOT + "/AGENTS.md"), { headers: { "content-type": "text/markdown; charset=utf-8" } });

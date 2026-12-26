@@ -96,6 +96,8 @@ input:focus, textarea:focus, select:focus { border-color: var(--ink); }
 .podium .step { text-align: center; }
 .podium .block { background: var(--paper2); border: 2px solid var(--ink); border-radius: 10px 10px 0 0; display: grid; place-items: center; font-size: 28px; font-weight: 900; width: 100px; }
 .invite { display: flex; gap: 8px; }
+.qr { display: flex; gap: 12px; align-items: center; justify-content: center; }
+.qr img { width: 132px; height: 132px; border: 2px solid var(--ink); border-radius: 10px; background: #fff; image-rendering: pixelated; }
 .invite input { font-family: ui-monospace, monospace; font-size: 13px; }
 
 #tools { display: flex; gap: 10px; align-items: center; justify-content: center; flex-wrap: wrap; padding: 8px; }
@@ -429,6 +431,7 @@ function renderOverlay() {
         <label class="check"><input type="checkbox" id="sOnly" ${st.customOnly ? "checked" : ""}> Only custom words</label>` : ""}
       </div>
       <div class="invite"><input type="text" readonly value="${link}" id="inv"><button id="copy" style="flex:0 0 auto">Copy link</button></div>
+      <div class="qr"><img src="/qr/${S.code}.svg" alt="QR code for the invite link"><span class="small">Scan to join<br>on a phone</span></div>
       ${host ? `<div class="row"><button id="addClaude">+ Claude player</button><button id="addSimple" class="ghost">+ offline bot</button></div>` : ""}
       ` : ""}
       <div class="row">
