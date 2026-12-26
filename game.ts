@@ -28,7 +28,6 @@ export interface Player {
   up: number;
   down: number;
   lastVote: number;
-  lastEmote: number;
 }
 
 /** Quick reactions (the client animates them with the sender's own avatar). */
@@ -168,7 +167,7 @@ export class Room {
   }
 
   add(conn: Conn, o: { id: string; name: string; color: string; avatar: Avatar; kind: Kind; spectator: boolean }) {
-    const p: Player = { ...o, score: 0, turnScore: 0, guessed: false, wrong: new Set(), conn, up: 0, down: 0, lastVote: 0, lastEmote: 0 };
+    const p: Player = { ...o, score: 0, turnScore: 0, guessed: false, wrong: new Set(), conn, up: 0, down: 0, lastVote: 0 };
     this.players.push(p);
     if (!this.hostId && p.kind !== "claude" && p.kind !== "simple") this.hostId = p.id;
     this.sys(`${p.name} ${p.spectator ? "is watching" : "joined"}`, "join");
@@ -451,9 +450,6 @@ export class Room {
       case "emote": {
         const e = String(msg.e);
         if (!(EMOTES as readonly string[]).includes(e)) return { ok: false, error: "emote must be one of " + EMOTES.join(", ") };
-        const now = Date.now();
-        if (now - p.lastEmote < 1200) return { ok: false, error: "slow down: one emote per 1.2s" };
-        p.lastEmote = now;
         this.broadcast({ t: "emote", id: p.id, e });
         return { ok: true };
       }

@@ -76,7 +76,7 @@ Canvas is 800×600, origin top-left, white. Add `"animate": false` to draw insta
 While someone else is drawing, `{t:"vote", v: 1 | -1 | 0}` (0 clears your vote). One vote per drawing, changeable at most once per second; the drawer can't vote. During drawing, `state.votes` is `{up, down, mine}`; each change is broadcast as `{t:"votes", up, down, by, v}`. The drawing's tally is in `turnEnd.votes`, and every player's totals (`up`, `down`) are in the `gameEnd` ranking.
 
 ## Reactions
-`{t:"emote", e}` with `e` one of `lol noo grr clap hmm omg fire dead love zzz` (one per 1.2s, any phase). Everyone gets `{t:"emote", id, e}`; browsers animate it on the sender's avatar.
+`{t:"emote", e}` with `e` one of `lol noo grr clap hmm omg fire dead love zzz` (no rate limit, any phase). Everyone gets `{t:"emote", id, e}`; browsers animate it on the sender's avatar.
 
 ## Other actions
 `{t:"chat",text}` (same as guess), `{t:"settings",settings:{rounds,drawTime,hints,maxPlayers,customWords,customOnly}}` (host, lobby), `{t:"addBot",kind:"claude"|"simple"}` (host), `{t:"spectate",on}`, `{t:"kick",id}` (host), `{t:"state"}` (re-send state).
