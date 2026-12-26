@@ -94,7 +94,7 @@ export class Room {
   timers: ReturnType<typeof setTimeout>[] = [];
   ops: Op[] = [];
   canvasVersion = 0;
-  used = new Set<string>();
+  used = new Set<string>(); // every word offered in this room, across games
   /** this turn's thumbs on the current drawing: voter id -> +1 / -1 */
   votes = new Map<string, number>();
   private strokeSeq = 1e12;
@@ -221,7 +221,6 @@ export class Room {
     if (this.active.length < 2) return;
     this.clearTimers();
     this.round = 0;
-    this.used.clear();
     for (const p of this.players) { p.score = 0; p.up = 0; p.down = 0; }
     this.nextRound();
   }
@@ -238,8 +237,13 @@ export class Room {
     const pool = this.settings.customOnly && this.settings.customWords.length >= 3
       ? this.settings.customWords
       : [...WORDS, ...this.settings.customWords, ...this.settings.customWords];
-    const fresh = pool.filter((w) => !this.used.has(w));
-    return [...new Set(shuffle([...(fresh.length >= 3 ? fresh : pool)]))].slice(0, 3);
+    // The room remembers every word it has offered, across games, and only starts
+    // recycling once the pool runs out.
+    let fresh = [...new Set(pool)].filter((w) => !this.used.has(w));
+    if (fresh.length < 3) { for (const w of pool) this.used.delete(w); fresh = [...new Set(pool)]; }
+    const picks = shuffle(fresh).slice(0, 3);
+    for (const w of picks) this.used.add(w);
+    return picks;
   }
 
   nextTurn() {
