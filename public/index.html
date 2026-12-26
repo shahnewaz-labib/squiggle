@@ -417,8 +417,9 @@ const face = (p, size = 40, mood = "", over = null) => Avatar.render(p, size, mo
 
 // ---------- home ----------
 const prefs = JSON.parse(localStorage.getItem("squiggle") || "{}");
-let myColor = Number.isInteger(prefs.color) ? prefs.color % COLORS.length : Math.floor(Math.random() * COLORS.length);
-let myAvatar = prefs.avatar && typeof prefs.avatar === "object" ? prefs.avatar : Avatar.random();
+// A fresh random critter on every visit; only the name is remembered.
+let myColor = Math.floor(Math.random() * COLORS.length);
+let myAvatar = Avatar.random();
 $("#name").value = prefs.name ?? "";
 const drawAvatar = () => ($("#avatarBig").innerHTML = face({ color: COLORS[myColor], avatar: myAvatar, id: "me" }, 110, "happy"));
 const partLabel = (k) => (k === "color" ? "colour" : Avatar.NAMES[k][myAvatar[k]]);
@@ -448,7 +449,7 @@ if (inviteCode) { $("#joinCodeRow").classList.remove("hidden"); $("#inviteCode")
 let ws, S = null, clockOffset = 0, me = null, turnEnd = null, gameEnd = null;
 function connect(mode, code) {
   const name = $("#name").value.trim();
-  localStorage.setItem("squiggle", JSON.stringify({ name, color: myColor, avatar: myAvatar }));
+  localStorage.setItem("squiggle", JSON.stringify({ name }));
   ws = new WebSocket((location.protocol === "https:" ? "wss://" : "ws://") + location.host + "/ws");
   ws.onopen = () => ws.send(JSON.stringify({ t: "join", mode, code, name, color: COLORS[myColor], avatar: myAvatar, spectate: $("#spectate").checked }));
   ws.onmessage = (e) => onMsg(JSON.parse(e.data));
