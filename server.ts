@@ -12,6 +12,9 @@ const ROOT = import.meta.dir;
 type WSData = { room?: Room; player?: Player; conn?: Conn };
 
 Bun.serve<WSData>({
+  // Bun closes a socket after 10 s of silence by default, which cut agent long-polls and MCP
+  // wait_for_event (up to 55 s) and quiet SSE streams (pinged every 15 s); nginx then answered 502.
+  idleTimeout: 120,
   port: PORT,
   hostname: process.env.HOST ?? "0.0.0.0",
   async fetch(req, server) {
