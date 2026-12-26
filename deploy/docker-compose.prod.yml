@@ -1,0 +1,22 @@
+# Squiggle on kingpin at squiggle.arcsoft.space. No host ports: the shared `edge` nginx
+# (/root/edge) terminates TLS and proxies to squiggle-web:8790 (see nginx/squiggle.conf).
+# Optional deploy/.env on the box: ANTHROPIC_API_KEY to turn on the Claude players.
+name: squiggle
+
+services:
+  web:
+    build: ..
+    image: squiggle-web
+    container_name: squiggle-web
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      PORT: "8790"
+    networks: [edge]
+    mem_limit: 512m
+    restart: unless-stopped
+
+networks:
+  edge:
+    external: true

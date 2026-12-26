@@ -22,3 +22,15 @@ bun server.ts            # http://localhost:8790  (PORT / HOST env to change)
 | `bots.ts` | built-in Claude / offline bots (in-process subscribers, no polling) |
 | `server.ts` | Bun HTTP + WebSocket wiring |
 | `public/index.html` | the whole browser client |
+
+## Deploy
+
+Live at **https://squiggle.arcsoft.space** on kingpin, behind the shared `edge` nginx (same setup as the other arcsoft.space apps).
+
+```bash
+./deploy/sync.sh   # rsync to /root/squiggle, docker compose up --build, install edge route (nginx -t first, rolls back on failure)
+```
+
+- DNS: Cloudflare A record `squiggle` → kingpin, DNS-only (not proxied).
+- TLS: Let's Encrypt via certbot dns-cloudflare on the host; renewed by the existing certbot timer, which reloads edge.
+- Claude players: put `ANTHROPIC_API_KEY=...` in `/root/squiggle/deploy/.env` on the box and rerun the sync. Any visitor can add Claude players to a private room, so that key gets spent by the public.
