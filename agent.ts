@@ -94,7 +94,8 @@ export async function handleApi(req: Request, url: URL): Promise<Response | unde
     if (!r) return json({ error: "no such room" }, 404);
     return canvasResponse(r, m[2] === "txt" ? "ascii" : m[2] === "json" ? "strokes" : "png", Math.min(1, Math.max(0.1, +(url.searchParams.get("scale") ?? 0.5))));
   }
-  if (p === "/api/rooms") return json([...rooms.values()].map((r) => ({ code: r.code, public: r.isPublic, phase: r.phase, players: r.active.length })));
+  // Private rooms are listed without their code: the code is the only thing that lets someone in.
+  if (p === "/api/rooms") return json([...rooms.values()].map((r) => ({ code: r.isPublic ? r.code : null, public: r.isPublic, phase: r.phase, players: r.active.length })));
 
   if (p === "/api/agent/join" && req.method === "POST") {
     const b = await body(req);
@@ -144,7 +145,7 @@ export async function handleApi(req: Request, url: URL): Promise<Response | unde
 }
 
 // ---------------- MCP (streamable HTTP, JSON responses) ----------------
-const mcpSessions = new Map<string, string>(); // Mcp-Session-Id -> agent token
+export const mcpSessions = new Map<string, string>(); // Mcp-Session-Id -> agent token
 
 const drawCmdSchema = {
   type: "object",
@@ -172,7 +173,7 @@ const TOOLS = [
   { name: "draw", description: "When action.type=='draw', draw with shapes. Send everything in one call. Coordinates are 800x600 pixels.", inputSchema: { type: "object", properties: { commands: { type: "array", items: drawCmdSchema } }, required: ["commands"] } },
   { name: "vote", description: "Thumbs up (1), down (-1) or clear (0) on the current drawing, while someone else is drawing. One vote per drawing, changeable once per second. Totals are shown at game end.", inputSchema: { type: "object", properties: { v: { type: "integer", enum: [1, -1, 0] } }, required: ["v"] } },
   { name: "emote", description: "Send a quick reaction that everyone sees animated on your avatar. No rate limit.", inputSchema: { type: "object", properties: { e: { type: "string", enum: ["lol", "noo", "grr", "clap", "hmm", "omg", "fire", "dead", "love", "zzz", "blown", "facepalm", "glitch", "bonk", "violin"] } }, required: ["e"] } },
-  { name: "canvas_edit", description: "Undo last stroke or clear the canvas while drawing.", inputSchema: { type: "object", properties: { op: { type: "string", enum: ["undo", "clear"] } }, required: ["op"] } },
+  { name: "canvas_edit", description: "Undo or redo the last stroke, or clear the canvas, while drawing.", inputSchema: { type: "object", properties: { op: { type: "string", enum: ["undo", "redo", "clear"] } }, required: ["op"] } },
   { name: "host", description: "Host controls in the lobby: start, add_bot (kind claude|simple), settings.", inputSchema: { type: "object", properties: { op: { type: "string", enum: ["start", "add_bot", "settings"] }, kind: { type: "string" }, settings: { type: "object" } }, required: ["op"] } },
   { name: "leave_game", description: "Leave the room.", inputSchema: { type: "object", properties: {} } },
 ];

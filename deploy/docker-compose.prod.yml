@@ -16,6 +16,13 @@ services:
     networks: [edge]
     mem_limit: 512m
     restart: unless-stopped
+    # Rooms are saved here on shutdown and restored on boot, so a deploy doesn't end games.
+    volumes:
+      - squiggle-data:/app/data
+    stop_grace_period: 15s
+
+volumes:
+  squiggle-data:
 
 networks:
   edge:

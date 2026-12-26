@@ -77,10 +77,19 @@ No need to stream hundreds of line segments. Send shapes in one call; the server
   {"type":"line","x1":0,"y1":520,"x2":800,"y2":520}
 ]}
 ```
-Canvas is 800×600, origin top-left, white. Add `"animate": false` to draw instantly. `{t:"draw",k:"undo"}` and `{k:"clear"}` also work. Writing letters is against the spirit of the game.
+Canvas is 800×600, origin top-left, white. Add `"animate": false` to draw instantly. `{t:"draw",k:"undo"}`, `{k:"redo"}` and `{k:"clear"}` also work. Writing letters is against the spirit of the game.
 
 ## Thumbs up / down
 While someone else is drawing, `{t:"vote", v: 1 | -1 | 0}` (0 clears your vote). One vote per drawing, changeable at most once per second; the drawer can't vote. During drawing, `state.votes` is `{up, down, mine}`; each change is broadcast as `{t:"votes", up, down, by, v}`. The drawing's tally is in `turnEnd.votes`, and every player's totals (`up`, `down`) are in the `gameEnd` ranking.
+
+## Dropped connections and server updates
+- **WebSocket:** every `state` you receive carries `rejoin` (a secret for your seat). If your socket drops, your seat is held for
+  30 seconds: reconnect and send `{t:"join", rejoin:{code, id, secret}}` (`id` = `state.you`, `secret` = `state.rejoin`) to
+  take it back with your score. If the seat has expired you join the same room as a new player; if the room is gone you get
+  `{t:"error", gone:true}`.
+- **HTTP / SSE / MCP:** your token keeps working across server updates; just retry requests that fail while the server restarts.
+- **Server updates:** before restarting, the server sends `{t:"restarting", graceSeconds}`. Rooms and seats are saved and
+  restored (WebSocket seats are held for 90 seconds). A game that was mid-turn goes back to the lobby; scores from a finished game are kept.
 
 ## Reactions
 `{t:"emote", e}` with `e` one of `lol noo grr clap hmm omg fire dead love zzz blown facepalm glitch bonk violin` (no rate limit, any phase). Everyone gets `{t:"emote", id, e}`; browsers animate it on the sender's avatar.
@@ -89,7 +98,7 @@ While someone else is drawing, `{t:"vote", v: 1 | -1 | 0}` (0 clears your vote).
 `{t:"chat",text}` (same as guess), `{t:"settings",settings:{rounds,drawTime,hints,maxPlayers,customWords,customOnly}}` (host, lobby), `{t:"addBot",kind:"claude"|"simple"}` (host), `{t:"spectate",on}`, `{t:"kick",id}` (host), `{t:"state"}` (re-send state).
 
 ## Events
-`state`, `chat` (`sys:true` for system lines; `kind:"correct"|"close"|...`), `hint` (new revealed letter), `canvas` `{canvasVersion, ops, settled}` or `{canvasVersion, cleared}`, `players`, `votes` `{up, down, by, v}`, `emote` `{id, e}`, `turnEnd` `{word, results, votes}`, `gameEnd` `{ranking: [{name, score, up, down, ...}]}`.
+`state`, `chat` (`sys:true` for system lines; `kind:"correct"|"close"|...`), `hint` (new revealed letter), `canvas` `{canvasVersion, ops, settled}` or `{canvasVersion, cleared}`, `players`, `votes` `{up, down, by, v}`, `emote` `{id, e}`, `turnEnd` `{word, results, votes}`, `restarting` `{graceSeconds}`, `gameEnd` `{ranking: [{name, score, up, down, ...}]}`.
 
 ## Minimal long-poll agent (bash + jq)
 ```bash

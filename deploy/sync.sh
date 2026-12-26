@@ -8,6 +8,21 @@ REMOTE_DIR="/root/squiggle"
 EDGE_CONF="/root/edge/conf.d/squiggle.conf"
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 
+# A restart saves and restores rooms (persist.ts), but a game that is mid-turn goes back to the
+# lobby. So wait (up to 10 minutes) for running games to reach the lobby or finish.
+# Skip with --now.
+SITE="https://squiggle.arcsoft.space"
+if [[ "${1:-}" != "--now" ]]; then
+  deadline=$(( $(date +%s) + 600 ))
+  while :; do
+    busy=$(curl -fsS --max-time 10 "${SITE}/api/rooms" | grep -o '"phase":"\(choosing\|drawing\|turnEnd\)"' | wc -l || true)
+    [[ "${busy:-0}" -eq 0 ]] && break
+    if (( $(date +%s) >= deadline )); then echo "[wait] ${busy} game(s) still running after 10 minutes; deploying anyway (they resume from the lobby)"; break; fi
+    echo "[wait] ${busy} game(s) in progress; checking again in 15s (Ctrl-C to abort, --now to skip waiting)"
+    sleep 15
+  done
+fi
+
 echo "[sync] Copying the repo to ${VPS}:${REMOTE_DIR} ..."
 rsync -az --delete --exclude '.git' --exclude 'node_modules' --exclude '.env*' --exclude '*.log' \
   "${ROOT}/" "${VPS}:${REMOTE_DIR}/"

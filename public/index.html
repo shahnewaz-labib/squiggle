@@ -208,6 +208,9 @@ input:focus, textarea:focus, select:focus { border-color: var(--ink); }
 .e-fire .f0 { left: 2px; top: 34px; } .e-fire .f1 { left: 20px; top: 38px; animation-delay: .12s; font-size: 20px; } .e-fire .f2 { left: 40px; top: 34px; animation-delay: .24s; }
 .e-dead .f0 { left: 40px; top: -8px; animation: fxPop .7s infinite; } .e-dead .f1, .e-dead .f2 { left: 22px; top: 2px; font-size: 12px; color: #e8b100; animation: orbit 1.4s linear infinite; } .e-dead .f2 { animation-delay: -.7s; }
 #chatbox { position: relative; }
+#netbanner { position: fixed; left: 50%; top: 10px; transform: translateX(-50%); z-index: 50; background: var(--ink); color: #fff; font-weight: 800;
+             padding: 8px 16px; border-radius: 999px; box-shadow: 0 3px 0 rgba(0,0,0,.25); font-size: 14px; max-width: calc(100vw - 20px); text-align: center; }
+.pl.away { opacity: .5; } .pl.away .sc { font-style: italic; }
 #chatform { display: flex; gap: 6px; align-items: center; }
 .msgwrap { position: relative; flex: 1; min-width: 0; display: block; }
 .msgwrap #msg { padding-right: 52px; }
@@ -389,6 +392,7 @@ input:focus, textarea:focus, select:focus { border-color: var(--ink); }
           <button id="tFill" title="Fill (F)">🪣</button>
           <button id="tErase" title="Eraser (E)">⌫</button>
           <button id="tUndo" title="Undo (Ctrl+Z)">↶</button>
+          <button id="tRedo" title="Redo (Ctrl+Shift+Z or Ctrl+Y)">↷</button>
           <button id="tClear" title="Clear">🗑</button>
         </div>
       </div>
@@ -447,19 +451,47 @@ const inviteCode = new URLSearchParams(location.search).get("r");
 if (inviteCode) { $("#joinCodeRow").classList.remove("hidden"); $("#inviteCode").textContent = inviteCode.toUpperCase(); }
 
 let ws, S = null, clockOffset = 0, me = null, turnEnd = null, gameEnd = null;
-function connect(mode, code) {
+// Your seat in the current room (per tab): a refresh, a dropped connection or a server update
+// reconnects with it and the server gives the seat back.
+const SEAT_KEY = "squiggle_seat";
+const getSeat = () => { try { return JSON.parse(sessionStorage.getItem(SEAT_KEY) || "null"); } catch { return null; } };
+const setSeat = (v) => v ? sessionStorage.setItem(SEAT_KEY, JSON.stringify(v)) : sessionStorage.removeItem(SEAT_KEY);
+let retry = null; // { tries, timer } while reconnecting
+function connect(mode, code, rejoin = null) {
   const name = $("#name").value.trim();
   localStorage.setItem("squiggle", JSON.stringify({ name }));
-  ws = new WebSocket((location.protocol === "https:" ? "wss://" : "ws://") + location.host + "/ws");
-  ws.onopen = () => ws.send(JSON.stringify({ t: "join", mode, code, name, color: COLORS[myColor], avatar: myAvatar, spectate: $("#spectate").checked }));
-  ws.onmessage = (e) => onMsg(JSON.parse(e.data));
-  ws.onclose = () => { if (S) { sysMsg("Disconnected from server", "warn"); S = null; } };
+  const sock = ws = new WebSocket((location.protocol === "https:" ? "wss://" : "ws://") + location.host + "/ws");
+  sock.onopen = () => sock.send(JSON.stringify({ t: "join", mode, code, rejoin, name, color: COLORS[myColor], avatar: myAvatar, spectate: $("#spectate").checked }));
+  sock.onmessage = (e) => onMsg(JSON.parse(e.data));
+  sock.onclose = () => { if (sock === ws) lostConnection(); };
+}
+function lostConnection() {
+  const seat = getSeat();
+  if (!S || !seat) { if (S) { sysMsg("Disconnected from server", "warn"); S = null; } return; }
+  if (!retry) { retry = { tries: 0 }; showBanner(banner.restarting ? banner.restarting : "Connection lost. Reconnecting…"); }
+  if (retry.tries++ > 60) { showBanner(""); retry = null; sysMsg("Couldn't reconnect. Refresh to try again.", "warn"); return; }
+  retry.timer = setTimeout(() => connect("rejoin", seat.code, seat), Math.min(3000, 400 * retry.tries));
+}
+const banner = { restarting: "" };
+function showBanner(text) {
+  let b = $("#netbanner");
+  if (!b) { b = document.createElement("div"); b.id = "netbanner"; document.body.appendChild(b); }
+  b.textContent = text; b.classList.toggle("hidden", !text);
+}
+function leftRoom(text) { // the room is gone: back to the home screen
+  setSeat(null); retry = null; showBanner(""); banner.restarting = "";
+  S = null; document.body.classList.remove("ingame");
+  $("#game").classList.add("hidden"); $("#home").classList.remove("hidden");
+  history.replaceState(null, "", "/"); $("#joinCodeRow").classList.add("hidden");
+  $("#homeErr").textContent = text;
 }
 const send = (m) => ws?.readyState === 1 && ws.send(JSON.stringify(m));
 $("#playPublic").onclick = () => connect("public");
 $("#createPrivate").onclick = () => connect("create");
 $("#joinCode").onclick = () => $("#code").value.trim() && connect("code", $("#code").value.trim());
 $("#joinInvite").onclick = () => connect("code", inviteCode);
+// Refreshed (or reopened) a room you were in: take your seat back.
+{ const seat = getSeat(); if (seat && inviteCode && seat.code === inviteCode.toUpperCase()) { $("#homeErr").textContent = "Rejoining your game…"; connect("rejoin", seat.code, seat); } }
 
 // ---------- canvas ----------
 const cv = $("#board"), ctx = cv.getContext("2d", { willReadFrequently: true });
@@ -522,10 +554,13 @@ cv.addEventListener("pointermove", moveBrush); cv.addEventListener("pointerdown"
 cv.addEventListener("pointerleave", () => { lastPtr = null; moveBrush(); });
 $("#tPen").onclick = () => setTool("pen"); $("#tFill").onclick = () => setTool("fill"); $("#tErase").onclick = () => setTool("erase");
 $("#tUndo").onclick = () => send({ t: "draw", k: "undo" });
+$("#tRedo").onclick = () => send({ t: "draw", k: "redo" });
 $("#tClear").onclick = () => send({ t: "draw", k: "clear" });
 addEventListener("keydown", (e) => {
   if (!canDraw() || document.activeElement === $("#msg")) return;
-  if (e.key === "z" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); send({ t: "draw", k: "undo" }); }
+  const k = e.key.toLowerCase();
+  if ((k === "z" && e.shiftKey || k === "y") && (e.ctrlKey || e.metaKey)) { e.preventDefault(); send({ t: "draw", k: "redo" }); }
+  else if (k === "z" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); send({ t: "draw", k: "undo" }); }
   else if (e.key === "b") setTool("pen"); else if (e.key === "f") setTool("fill"); else if (e.key === "e") setTool("erase");
 });
 
@@ -687,12 +722,20 @@ function beep(f = 660, d = 0.12, type = "sine", v = 0.08) {
 // ---------- messages ----------
 function onMsg(m) {
   switch (m.t) {
-    case "error": $("#homeErr").textContent = m.text; break;
-    case "kicked": alert("You were removed from the room."); location.href = "/"; break;
+    case "error":
+      if (m.gone) { leftRoom(m.text); break; }
+      $("#homeErr").textContent = m.text; break;
+    case "restarting":
+      banner.restarting = "The server is updating. You'll be back in your seat in a moment…";
+      showBanner(banner.restarting); break;
+    case "kicked": setSeat(null); alert("You were removed from the room."); location.href = "/"; break;
     case "state": {
       const first = !S;
       const prevPhase = S?.phase, prevDrawer = S?.drawerId;
       S = m; clockOffset = m.now - Date.now(); me = m.players.find((p) => p.id === m.you);
+      if (m.rejoin) setSeat({ code: m.code, id: m.you, secret: m.rejoin });
+      if (retry) { clearTimeout(retry.timer); retry = null; }
+      showBanner(""); banner.restarting = ""; $("#homeErr").textContent = "";
       if (first) {
         $("#home").classList.add("hidden"); $("#game").classList.remove("hidden"); document.body.classList.add("ingame");
         history.replaceState(null, "", "?r=" + m.code);
@@ -769,10 +812,10 @@ function renderPlayers() {
   const host = S.hostId === S.you;
   $("#players").innerHTML = ranked.map((p, i) => {
     const ai = p.kind === "claude" ? `<span class="tagai">AI</span>` : p.kind === "simple" ? `<span class="tagai simple">BOT</span>` : p.kind === "agent" ? `<span class="tagai">AGENT</span>` : "";
-    const cls = p.id === S.drawerId && S.phase !== "lobby" ? "drawing" : p.guessed ? "guessed" : "";
+    const cls = (p.id === S.drawerId && S.phase !== "lobby" ? "drawing" : p.guessed ? "guessed" : "") + (p.away ? " away" : "");
     return `<div class="pl ${cls}">
       <div class="rank">#${i + 1}</div>${emoting[p.id] ? emoteFace(p, emoting[p.id], 44) : face(p, 44, p.id === S.drawerId && S.phase === "drawing" ? "drawing" : p.guessed ? "happy" : "")}
-      <div><div class="nm">${esc(p.name)}${p.id === S.you ? " (you)" : ""}${ai}</div><div class="sc">${p.score} pts</div></div>
+      <div><div class="nm">${esc(p.name)}${p.id === S.you ? " (you)" : ""}${ai}</div><div class="sc">${p.away ? "reconnecting…" : p.score + " pts"}</div></div>
       <div class="badges">${p.id === S.hostId ? "👑" : ""}${p.id === S.drawerId && S.phase !== "lobby" ? "✏️" : ""}${p.guessed ? "✔" : ""}</div>
       ${host && p.id !== S.you ? `<button class="kick" data-kick="${p.id}">kick</button>` : ""}
     </div>`;

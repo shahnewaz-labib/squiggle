@@ -5,6 +5,7 @@ import { z } from "zod";
 import { hooks, sanitizeAvatar, HAT_ANTENNA, type Room } from "./game";
 import { AgentSession, sessions } from "./agent";
 import { WORDS } from "./words";
+import { log, totals } from "./stats";
 
 const MODEL = process.env.SQUIGGLE_BOT_MODEL ?? "claude-opus-5-5";
 const EFFORT = (process.env.SQUIGGLE_BOT_EFFORT ?? "low") as "low" | "medium" | "high";
@@ -201,7 +202,8 @@ class Bot {
     if (e instanceof Anthropic.AuthenticationError || /authentication/i.test(String(e?.message))) { client = null; offlineReason = String(e?.message ?? e).slice(0, 200); }
     if (this.offline) return;
     this.offline = true;
-    console.warn(`[bot ${this.s.player.name}] Claude unavailable, switching to offline mode:`, e?.message ?? e);
+    totals.botFailures++;
+    log("bot_offline", { room: this.room.code, reason: String(e?.message ?? e).slice(0, 160) });
     this.room.sys(`${this.s.player.name} couldn't reach Claude and is playing as an offline bot`, "warn");
   }
 }

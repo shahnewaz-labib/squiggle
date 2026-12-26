@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>squiggle · server stats</title>
+<style>
+  :root { --ink: #2b2620; --paper: #fbf6ec; --muted: #8a8174; --line: #e6dccb; --accent: #e85d4a; --good: #3a9d5d; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 15px/1.4 system-ui, sans-serif; color: var(--ink); background: var(--paper); padding: 24px; }
+  h1 { margin: 0 0 4px; font-size: 26px; } h1 a { color: inherit; text-decoration: none; }
+  .sub { color: var(--muted); margin-bottom: 20px; font-size: 13px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; margin-bottom: 22px; }
+  .card { background: #fff; border: 2px solid var(--ink); border-radius: 12px; padding: 12px 14px; box-shadow: 0 3px 0 var(--ink); }
+  .card .v { font-size: 26px; font-weight: 900; font-variant-numeric: tabular-nums; }
+  .card .k { color: var(--muted); font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .03em; }
+  .card .d { color: var(--muted); font-size: 12px; margin-top: 2px; }
+  h2 { font-size: 16px; margin: 0 0 10px; }
+  table { width: 100%; border-collapse: collapse; background: #fff; border: 2px solid var(--ink); border-radius: 12px; overflow: hidden; font-size: 13px; }
+  td { padding: 6px 10px; border-top: 1px solid var(--line); vertical-align: top; }
+  td.t { color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; width: 90px; }
+  td.e { font-weight: 800; white-space: nowrap; width: 130px; }
+  .bad { color: var(--accent); } .ok { color: var(--good); }
+  #err { color: var(--accent); font-weight: 700; }
+</style>
+</head>
+<body>
+<h1><a href="/">squiggle</a> · server stats</h1>
+<div class="sub">Live numbers, refreshed every 5 seconds. Totals count from the first deploy that kept them. <span id="err"></span></div>
+<h2>Right now</h2>
+<div class="grid" id="now"></div>
+<h2>Totals</h2>
+<div class="grid" id="totals"></div>
+<h2>Recent events</h2>
+<table id="recent"></table>
+<script>
+const $ = (s) => document.querySelector(s);
+const card = (k, v, d = "", cls = "") => `<div class="card"><div class="k">${k}</div><div class="v ${cls}">${v}</div>${d ? `<div class="d">${d}</div>` : ""}</div>`;
+const dur = (s) => s < 3600 ? Math.floor(s / 60) + " min" : s < 86400 ? (s / 3600).toFixed(1) + " h" : (s / 86400).toFixed(1) + " days";
+const esc = (x) => String(x).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+const LABEL = { room_create: "room opened", room_close: "room closed", join: "joined", rejoin: "rejoined", away: "lost connection", leave: "left",
+  game_start: "game started", game_end: "game finished", agent_error: "agent error", bot_offline: "bot offline", state_saved: "state saved",
+  state_restored: "state restored", shutdown: "server stopping", state_stale: "old state skipped", state_save_failed: "save failed" };
+async function load() {
+  try {
+    const s = await fetch("/api/stats", { cache: "no-store" }).then((r) => r.json());
+    const n = s.now, t = s.totals, pl = n.players;
+    const phases = Object.entries(n.roomsByPhase).map(([k, v]) => `${v} ${k}`).join(", ") || "none";
+    $("#now").innerHTML = [
+      card("Rooms", n.rooms, phases),
+      card("Humans", pl.human ?? 0),
+      card("Agents", pl.agent ?? 0, "own API connections"),
+      card("Built-in bots", (pl.claude ?? 0) + (pl.simple ?? 0)),
+      card("Reconnecting", n.away, "seats being held"),
+      card("Up for", dur(s.uptimeSeconds), "since " + new Date(s.startedAt).toLocaleString()),
+    ].join("");
+    const errs = Object.values(t.agentErrors).reduce((a, b) => a + b, 0);
+    const errDetail = Object.entries(t.agentErrors).map(([k, v]) => `${v}× ${k}`).join(", ") || "none";
+    $("#totals").innerHTML = [
+      card("Games started", t.gamesStarted, `${t.gamesFinished} finished`),
+      card("Turns", t.turns),
+      card("Correct guesses", t.correctGuesses),
+      card("Joins", Object.values(t.joins).reduce((a, b) => a + b, 0), `${t.joins.human ?? 0} human · ${t.joins.agent ?? 0} agent · ${(t.joins.claude ?? 0) + (t.joins.simple ?? 0)} bot`),
+      card("Rejoins", t.rejoins, "refreshes and dropped connections"),
+      card("Peak players", t.peakPlayers),
+      card("Reactions", t.emotes, `${t.votes} thumbs`),
+      card("Agent requests", t.agentRequests, ""),
+      card("Agent errors", errs, errDetail, errs ? "bad" : "ok"),
+      card("Bot failures", t.botFailures, "Claude unreachable", t.botFailures ? "bad" : ""),
+      card("Restarts", t.restarts, "deploys survived"),
+      card("Rooms opened", t.roomsCreated),
+    ].join("");
+    $("#recent").innerHTML = s.recent.map((e) => {
+      const rest = Object.entries(e).filter(([k]) => k !== "ts" && k !== "ev").map(([k, v]) => `${esc(k)}: ${esc(v)}`).join(" · ");
+      return `<tr><td class="t">${new Date(e.ts).toLocaleTimeString()}</td><td class="e ${/error|offline|failed/.test(e.ev) ? "bad" : ""}">${esc(LABEL[e.ev] ?? e.ev)}</td><td>${rest}</td></tr>`;
+    }).join("") || `<tr><td>Nothing yet.</td></tr>`;
+    $("#err").textContent = "";
+  } catch { $("#err").textContent = "Couldn't reach the server."; }
+}
+load(); setInterval(load, 5000);
+</script>
+</body>
+</html>
