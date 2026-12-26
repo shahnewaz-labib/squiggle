@@ -16,7 +16,7 @@ export interface Player {
   id: string;
   name: string;
   color: string;
-  face: number;
+  avatar: Avatar;
   kind: Kind;
   spectator: boolean;
   score: number;
@@ -24,6 +24,23 @@ export interface Player {
   guessed: boolean;
   wrong: Set<string>;
   conn: Conn;
+  /** thumbs received on their drawings, revealed at game end */
+  up: number;
+  down: number;
+  lastVote: number;
+}
+
+/** Parts-based avatar; each field indexes a part list drawn by the client. */
+export interface Avatar { body: number; pattern: number; eyes: number; mouth: number; hat: number }
+export const AVATAR_PARTS: Avatar = { body: 8, pattern: 6, eyes: 10, mouth: 9, hat: 14 };
+export const HAT_ANTENNA = 9;
+export function sanitizeAvatar(a: any): Avatar {
+  const out = {} as Avatar;
+  for (const k of Object.keys(AVATAR_PARTS) as (keyof Avatar)[]) {
+    const n = Number(a?.[k]);
+    out[k] = Number.isFinite(n) ? Math.abs(Math.floor(n)) % AVATAR_PARTS[k] : Math.floor(Math.random() * AVATAR_PARTS[k]);
+  }
+  return out;
 }
 
 export interface Settings {
@@ -35,7 +52,7 @@ export interface Settings {
   hints: number;
 }
 
-export const COLORS = ["#e85d4a", "#f0a030", "#e8c930", "#5cb85c", "#3fb8af", "#4a90d9", "#8e6bd9", "#d96bb5", "#7a5c3e", "#555555"];
+export const COLORS = ["#e85d4a", "#f0a030", "#e8c930", "#5cb85c", "#3fb8af", "#4a90d9", "#8e6bd9", "#d96bb5", "#7a5c3e", "#555555", "#ff8fab", "#9be564"];
 export const rooms = new Map<string, Room>();
 /** Hook so the bots module can register without a circular import. */
 export const hooks: { addBot?: (room: Room, kind: "claude" | "simple") => void } = {};
@@ -75,6 +92,8 @@ export class Room {
   ops: Op[] = [];
   canvasVersion = 0;
   used = new Set<string>();
+  /** this turn's thumbs on the current drawing: voter id -> +1 / -1 */
+  votes = new Map<string, number>();
   private strokeSeq = 1e12;
   private drawQueue: Op[] = [];
   private drawTimer: ReturnType<typeof setInterval> | null = null;
@@ -96,7 +115,7 @@ export class Room {
   after(ms: number, fn: () => void) { this.timers.push(setTimeout(fn, ms)); }
 
   publicPlayers() {
-    return this.players.map((p) => ({ id: p.id, name: p.name, color: p.color, face: p.face, kind: p.kind, spectator: p.spectator, score: p.score, guessed: p.guessed }));
+    return this.players.map((p) => ({ id: p.id, name: p.name, color: p.color, avatar: p.avatar, kind: p.kind, spectator: p.spectator, score: p.score, guessed: p.guessed }));
   }
 
   knowsWord(p: Player) { return p.id === this.drawerId || p.guessed || p.spectator || this.phase === "turnEnd"; }
@@ -131,6 +150,7 @@ export class Room {
       deadline: this.deadline,
       now: Date.now(),
       canvasVersion: this.canvasVersion,
+      votes: this.phase === "drawing" ? { ...this.voteCounts(), mine: this.votes.get(p.id) ?? 0 } : undefined,
       players: this.publicPlayers(),
       choices: this.phase === "choosing" && p.id === this.drawerId ? this.choices : undefined,
       action: p.conn.isAgent ? this.actionFor(p) : undefined,
@@ -143,8 +163,8 @@ export class Room {
     to ? this.send(to, m) : this.broadcast(m);
   }
 
-  add(conn: Conn, o: { id: string; name: string; color: string; face: number; kind: Kind; spectator: boolean }) {
-    const p: Player = { ...o, score: 0, turnScore: 0, guessed: false, wrong: new Set(), conn };
+  add(conn: Conn, o: { id: string; name: string; color: string; avatar: Avatar; kind: Kind; spectator: boolean }) {
+    const p: Player = { ...o, score: 0, turnScore: 0, guessed: false, wrong: new Set(), conn, up: 0, down: 0, lastVote: 0 };
     this.players.push(p);
     if (!this.hostId && p.kind !== "claude" && p.kind !== "simple") this.hostId = p.id;
     this.sys(`${p.name} ${p.spectator ? "is watching" : "joined"}`, "join");
@@ -199,7 +219,7 @@ export class Room {
     this.clearTimers();
     this.round = 0;
     this.used.clear();
-    for (const p of this.players) p.score = 0;
+    for (const p of this.players) { p.score = 0; p.up = 0; p.down = 0; }
     this.nextRound();
   }
 
@@ -229,6 +249,7 @@ export class Room {
     this.revealed.clear();
     this.resetCanvas();
     for (const p of this.players) { p.guessed = false; p.turnScore = 0; p.wrong.clear(); }
+    this.votes.clear();
     this.phase = "choosing";
     this.choices = this.pickWords();
     this.deadline = Date.now() + 15000;
@@ -305,9 +326,14 @@ export class Room {
     this.phase = "turnEnd";
     this.deadline = Date.now() + 5000;
     if (this.word) this.sys(`The word was "${this.word}"`, "reveal");
+    const tally = this.voteCounts();
+    const d = this.drawer;
+    if (d && this.word) { d.up += tally.up; d.down += tally.down; }
+    this.votes.clear();
     this.broadcast({
       t: "turnEnd",
       word: this.word,
+      votes: tally,
       results: this.active.map((p) => ({ id: p.id, name: p.name, color: p.color, gained: p.turnScore, drawer: p.id === this.drawerId })),
     });
     this.syncAll();
@@ -320,13 +346,36 @@ export class Room {
     this.drawerId = "";
     this.word = "";
     this.deadline = Date.now() + 12000;
-    const ranking = [...this.active].sort((a, b) => b.score - a.score).map((p) => ({ id: p.id, name: p.name, color: p.color, face: p.face, kind: p.kind, score: p.score }));
+    const ranking = [...this.active].sort((a, b) => b.score - a.score).map((p) => ({ id: p.id, name: p.name, color: p.color, avatar: p.avatar, kind: p.kind, score: p.score, up: p.up, down: p.down }));
     this.broadcast({ t: "gameEnd", ranking });
     this.syncAll();
     this.after(12000, () => {
       this.toLobby();
       if (this.isPublic && this.active.length >= 2) this.after(5000, () => this.phase === "lobby" && this.start());
     });
+  }
+
+  // ---------- thumbs ----------
+  voteCounts() {
+    let up = 0, down = 0;
+    for (const v of this.votes.values()) v > 0 ? up++ : down++;
+    return { up, down };
+  }
+
+  vote(p: Player, raw: any) {
+    if (this.phase !== "drawing") return { ok: false, error: "you can only vote while someone is drawing" };
+    if (p.id === this.drawerId) return { ok: false, error: "you can't vote on your own drawing" };
+    const now = Date.now();
+    if (now - p.lastVote < 1000) return { ok: false, error: "slow down: one vote change per second" };
+    p.lastVote = now;
+    const v = Math.sign(Number(raw) || 0);
+    const prev = this.votes.get(p.id) ?? 0;
+    if (v === prev) return { ok: true, ...this.voteCounts() };
+    v ? this.votes.set(p.id, v) : this.votes.delete(p.id);
+    const counts = this.voteCounts();
+    this.broadcast({ t: "votes", ...counts, by: p.id, v });
+    if (v) this.sys(`${p.name} ${v > 0 ? "liked" : "didn't like"} the drawing`, v > 0 ? "like" : "dislike");
+    return { ok: true, ...counts };
   }
 
   // ---------- canvas ----------
@@ -394,6 +443,7 @@ export class Room {
     switch (msg.t) {
       case "chat": case "guess": this.guess(p, String(msg.text ?? "")); return { ok: true, correct: p.guessed };
       case "draw": return this.draw(p, msg);
+      case "vote": return this.vote(p, msg.v);
       case "choose":
         if (p.id !== this.drawerId || this.phase !== "choosing") return { ok: false, error: "not choosing" };
         if (!this.choices.includes(String(msg.word))) return { ok: false, error: "word must be one of " + this.choices.join(", ") };
@@ -451,10 +501,10 @@ export function findPublicRoom() {
 }
 
 /** Shared join logic for all transports. */
-export function joinRoom(conn: Conn, o: { name?: any; color?: any; face?: any; mode?: any; code?: any; spectate?: any; kind?: Kind }) {
+export function joinRoom(conn: Conn, o: { name?: any; color?: any; avatar?: any; mode?: any; code?: any; spectate?: any; kind?: Kind }) {
   const name = String(o.name ?? "").trim().slice(0, 20) || "Doodler" + Math.floor(Math.random() * 1000);
   const color = COLORS.includes(o.color) ? o.color : COLORS[Math.floor(Math.random() * COLORS.length)];
-  const face = Math.abs(Number(o.face) | 0) % 8;
+  const avatar = sanitizeAvatar(o.avatar);
   let r: Room | undefined;
   if (o.mode === "create") r = new Room(false);
   else if (o.mode === "code" || o.code) {
@@ -462,6 +512,6 @@ export function joinRoom(conn: Conn, o: { name?: any; color?: any; face?: any; m
     if (!r) return { error: "Room not found" };
     if (!o.spectate && r.active.length >= r.settings.maxPlayers) return { error: "Room is full" };
   } else r = findPublicRoom();
-  const p = r.add(conn, { id: crypto.randomUUID().slice(0, 8), name, color, face, kind: o.kind ?? "human", spectator: !!o.spectate });
+  const p = r.add(conn, { id: crypto.randomUUID().slice(0, 8), name, color, avatar, kind: o.kind ?? "human", spectator: !!o.spectate });
   return { room: r, player: p };
 }

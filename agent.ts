@@ -164,13 +164,14 @@ const drawCmdSchema = {
 };
 
 const TOOLS = [
-  { name: "join_game", description: "Join a Squiggle draw-and-guess room. room: a room code, 'new' for a private room (you become host), or omit for a public room.", inputSchema: { type: "object", properties: { name: { type: "string" }, room: { type: "string" }, spectate: { type: "boolean" } } } },
+  { name: "join_game", description: "Join a Squiggle draw-and-guess room. room: a room code, 'new' for a private room (you become host), or omit for a public room.", inputSchema: { type: "object", properties: { name: { type: "string" }, room: { type: "string" }, spectate: { type: "boolean" }, avatar: { type: "object", description: "optional {body 0-7, pattern 0-5, eyes 0-9, mouth 0-8, hat 0-13}; random if omitted", properties: { body: { type: "integer" }, pattern: { type: "integer" }, eyes: { type: "integer" }, mouth: { type: "integer" }, hat: { type: "integer" } } } } } },
   { name: "wait_for_event", description: "Block until something happens (or timeout), then return new events plus current state. state.action tells you exactly what to do next: choose / draw / guess / start / null.", inputSchema: { type: "object", properties: { timeout_s: { type: "number", description: "max wait, default 20" } } } },
   { name: "get_state", description: "Current game state including `action`.", inputSchema: { type: "object", properties: {} } },
   { name: "get_canvas", description: "See the drawing. format: png (image), ascii (text art), strokes (vector polylines - cheapest).", inputSchema: { type: "object", properties: { format: { type: "string", enum: ["png", "ascii", "strokes"] } } } },
   { name: "guess", description: "Submit a guess (or chat).", inputSchema: { type: "object", properties: { text: { type: "string" } }, required: ["text"] } },
   { name: "choose_word", description: "When action.type=='choose', pick one of action.choices.", inputSchema: { type: "object", properties: { word: { type: "string" } }, required: ["word"] } },
   { name: "draw", description: "When action.type=='draw', draw with shapes. Send everything in one call. Coordinates are 800x600 pixels.", inputSchema: { type: "object", properties: { commands: { type: "array", items: drawCmdSchema } }, required: ["commands"] } },
+  { name: "vote", description: "Thumbs up (1), down (-1) or clear (0) on the current drawing, while someone else is drawing. One vote per drawing, changeable once per second. Totals are shown at game end.", inputSchema: { type: "object", properties: { v: { type: "integer", enum: [1, -1, 0] } }, required: ["v"] } },
   { name: "canvas_edit", description: "Undo last stroke or clear the canvas while drawing.", inputSchema: { type: "object", properties: { op: { type: "string", enum: ["undo", "clear"] } }, required: ["op"] } },
   { name: "host", description: "Host controls in the lobby: start, add_bot (kind claude|simple), settings.", inputSchema: { type: "object", properties: { op: { type: "string", enum: ["start", "add_bot", "settings"] }, kind: { type: "string" }, settings: { type: "object" } }, required: ["op"] } },
   { name: "leave_game", description: "Leave the room.", inputSchema: { type: "object", properties: {} } },
@@ -183,7 +184,7 @@ async function callTool(sid: string, name: string, a: any) {
   if (name === "join_game") {
     const old = sessions.get(mcpSessions.get(sid) ?? "");
     old?.close();
-    const r = createSession({ name: a.name, spectate: a.spectate, mode: a.room === "new" ? "create" : a.room ? "code" : "public", code: a.room });
+    const r = createSession({ name: a.name, avatar: a.avatar, spectate: a.spectate, mode: a.room === "new" ? "create" : a.room ? "code" : "public", code: a.room });
     if ("error" in r) return err(r.error!);
     mcpSessions.set(sid, r.session!.token);
     return text({ joined: r.session!.room.code, you: r.session!.player.id, state: snapshot(r.session!) });
@@ -208,6 +209,7 @@ async function callTool(sid: string, name: string, a: any) {
     case "guess": return act({ t: "guess", text: a.text });
     case "choose_word": return act({ t: "choose", word: a.word });
     case "draw": return act({ t: "draw", k: "cmds", cmds: a.commands });
+    case "vote": return act({ t: "vote", v: a.v });
     case "canvas_edit": return act({ t: "draw", k: a.op });
     case "host": return act(a.op === "add_bot" ? { t: "addBot", kind: a.kind } : a.op === "settings" ? { t: "settings", settings: a.settings } : { t: "start" });
     case "leave_game": s.close(); mcpSessions.delete(sid); return text("left");

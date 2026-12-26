@@ -2,7 +2,7 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { z } from "zod";
-import { hooks, type Room } from "./game";
+import { hooks, sanitizeAvatar, HAT_ANTENNA, type Room } from "./game";
 import { AgentSession, sessions } from "./agent";
 import { WORDS } from "./words";
 
@@ -66,7 +66,7 @@ class Bot {
     this.s.room = room;
     const taken = new Set(room.players.map((p) => p.name));
     const base = NAMES.find((n) => !taken.has(n)) ?? "Bot" + Math.floor(Math.random() * 100);
-    this.s.player = room.add(this.s, { id: crypto.randomUUID().slice(0, 8), name: base, color: rand(["#3fb8af", "#8e6bd9", "#4a90d9", "#d96bb5", "#f0a030"]), face: Math.floor(Math.random() * 8), kind, spectator: false });
+    this.s.player = room.add(this.s, { id: crypto.randomUUID().slice(0, 8), name: base, color: rand(["#3fb8af", "#8e6bd9", "#4a90d9", "#d96bb5", "#f0a030", "#9be564"]), avatar: { ...sanitizeAvatar(null), hat: HAT_ANTENNA }, kind, spectator: false });
     sessions.set(this.s.token, this.s);
     this.s.listeners.add((ev) => this.onEvent(ev));
     const origClose = this.s.close.bind(this.s);
@@ -88,9 +88,20 @@ class Bot {
       this.acted.add(key);
       this.drawTurn(action.word!);
     } else if (action.type === "guess" && (ev.t === "canvas" || ev.t === "hint" || ev.t === "state")) {
+      this.maybeVote(key);
       this.dirty = true;
       this.pump();
     }
+  }
+
+  // Bots are mostly encouraging critics: one vote per drawing, once there's something to judge.
+  voted = new Set<string>();
+  maybeVote(key: string) {
+    if (this.voted.has(key) || this.room.ops.length < 30) return;
+    this.voted.add(key);
+    const r = Math.random();
+    const v = r < 0.6 ? 1 : r < 0.75 ? -1 : 0;
+    if (v) setTimeout(() => this.room.handle(this.s.player, { t: "vote", v }), 2000 + Math.random() * 6000);
   }
 
   // ---------------- guessing ----------------

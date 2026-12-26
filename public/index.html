@@ -41,8 +41,16 @@ input:focus, textarea:focus, select:focus { border-color: var(--ink); }
 .logo span { display: inline-block; transform: rotate(var(--rot)); color: var(--c); }
 .tag { text-align: center; color: var(--muted); margin-bottom: 22px; }
 .homecard { width: min(440px, 92vw); padding: 22px; display: grid; gap: 14px; }
-.avatarpick { display: flex; align-items: center; justify-content: center; gap: 10px; }
-.avatarpick button { padding: 4px 10px; box-shadow: none; }
+.avatarpick { display: grid; justify-items: center; gap: 8px; }
+#avatarBig { cursor: pointer; transition: transform .2s; }
+#avatarBig:hover { transform: rotate(-4deg) scale(1.05); }
+#avatarBig.spin { animation: spinin .5s ease-out; }
+@keyframes spinin { from { transform: rotate(-360deg) scale(.3); } to { transform: none; } }
+.parts { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
+.chip { display: flex; align-items: center; border: 2px solid var(--line); border-radius: 999px; background: #fff; font-size: 12px; font-weight: 700; }
+.chip span { min-width: 62px; text-align: center; text-transform: lowercase; }
+.chip button { box-shadow: none; border: 0; background: none; padding: 3px 8px; font-size: 14px; }
+.chip.dice button { padding: 3px 10px; font-size: 16px; }
 .row { display: flex; gap: 10px; align-items: center; }
 .row > * { flex: 1; }
 .small { font-size: 13px; color: var(--muted); }
@@ -61,7 +69,7 @@ input:focus, textarea:focus, select:focus { border-color: var(--ink); }
 #roomlbl b { color: var(--ink); font-family: ui-monospace, monospace; font-size: 15px; }
 #main { display: grid; grid-template-columns: 220px minmax(0, 1fr) 300px; grid-template-rows: minmax(0, 1fr); gap: 10px; min-height: 0; }
 #players { padding: 6px; overflow: auto; }
-.pl { display: grid; grid-template-columns: 28px 40px 1fr auto; align-items: center; gap: 6px; padding: 6px; border-radius: 10px; position: relative; }
+.pl { display: grid; grid-template-columns: 28px 44px 1fr auto; align-items: center; gap: 6px; padding: 6px; border-radius: 10px; position: relative; }
 .pl + .pl { border-top: 1px dashed var(--line); }
 .pl.guessed { background: var(--goodbg); }
 .pl.drawing { background: #fff4d6; }
@@ -77,9 +85,47 @@ input:focus, textarea:focus, select:focus { border-color: var(--ink); }
 
 #stage { display: grid; grid-template-rows: minmax(0, 1fr) auto; gap: 8px; min-height: 0; }
 /* the canvas fits the box in both directions: width = min(box width, box height * 4/3) */
-#canvaswrap { position: relative; min-height: 0; display: grid; place-items: center; container-type: size; }
-#board { width: min(100cqw, 100cqh * 4 / 3); height: auto; aspect-ratio: 4/3; background: #fff; border: 2px solid var(--ink); border-radius: var(--r); touch-action: none; display: block; }
+#canvaswrap { position: relative; min-height: 0; display: grid; place-items: center; container-type: size; overflow: hidden; }
+#boardbox { position: relative; width: min(100cqw, 100cqh * 4 / 3); aspect-ratio: 4/3; }
+#board { width: 100%; height: 100%; background: #fff; border: 2px solid var(--ink); border-radius: var(--r); touch-action: none; display: block; }
 #board.can { cursor: crosshair; }
+/* thumbs */
+#votebar { position: absolute; right: 10px; bottom: 10px; display: flex; gap: 6px; }
+#votebar button { padding: 4px 10px; border-radius: 999px; font-size: 15px; box-shadow: 0 2px 0 var(--ink); background: rgba(255,255,255,.92); display: flex; gap: 5px; align-items: center; }
+#votebar button.on { background: #ffe9a8; transform: translateY(1px); }
+#votebar button:disabled { opacity: .85; cursor: default; }
+#votebar b { font-size: 13px; min-width: 8px; }
+.floater { position: absolute; font-size: 26px; pointer-events: none; animation: floatup 1.6s ease-out forwards; z-index: 5; }
+@keyframes floatup { from { transform: translate(0, 0) scale(.6) rotate(0); opacity: 1; } to { transform: translate(var(--dx), -170px) scale(1.4) rotate(var(--rot)); opacity: 0; } }
+.likes { font-size: 12px; color: var(--muted); white-space: nowrap; }
+.awards { display: grid; gap: 4px; text-align: center; font-weight: 700; }
+.confetti { position: absolute; top: -12px; width: 9px; height: 14px; border-radius: 2px; pointer-events: none; animation: fall linear forwards; z-index: 4; }
+@keyframes fall { to { transform: translateY(var(--fall)) rotate(var(--spin)); opacity: .9; } }
+/* avatar life */
+.av { overflow: visible; }
+.av .bobber { animation: bob 2.6s ease-in-out infinite; animation-delay: var(--d); }
+.av .eyes { transform-box: fill-box; transform-origin: center; animation: blink 4.5s infinite; animation-delay: var(--d2); }
+.av .pupils { animation: look 6s ease-in-out infinite; animation-delay: var(--d3); }
+.av .prop { transform-box: fill-box; transform-origin: center; animation: prop .25s linear infinite; }
+.av .ant { animation: antglow 1s ease-in-out infinite alternate; }
+.av .halo { animation: halo 2s ease-in-out infinite; }
+.av .throb { transform-box: fill-box; transform-origin: center; animation: throb .8s ease-in-out infinite; }
+.av .twinkle { transform-box: fill-box; transform-origin: center; animation: twinkle 1.6s ease-in-out infinite; }
+.av.happy .bobber { animation: hop .7s ease-in-out infinite; }
+.av.drawing .bobber { transform-origin: 32px 60px; animation: wiggle 1.1s ease-in-out infinite; }
+.av.dance .bobber { transform-origin: 32px 60px; animation: dance .9s ease-in-out infinite; animation-delay: var(--d); }
+@keyframes bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-2px); } }
+@keyframes blink { 0%, 92%, 100% { transform: scaleY(1); } 95% { transform: scaleY(.1); } }
+@keyframes look { 0%, 30%, 100% { transform: translate(0, 0); } 40%, 55% { transform: translate(-2px, 0); } 65%, 85% { transform: translate(1.5px, -1px); } }
+@keyframes prop { 0%, 100% { transform: scaleX(1); } 50% { transform: scaleX(.15); } }
+@keyframes antglow { from { fill: #ff3b3b; } to { fill: #ffe066; } }
+@keyframes halo { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-3px); } }
+@keyframes throb { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.18); } }
+@keyframes twinkle { 0%, 100% { transform: rotate(0) scale(1); } 50% { transform: rotate(20deg) scale(.85); } }
+@keyframes hop { 0%, 100% { transform: translateY(0); } 40% { transform: translateY(-7px) scaleY(1.04); } 60% { transform: translateY(0) scaleY(.94); } }
+@keyframes wiggle { 0%, 100% { transform: rotate(0); } 25% { transform: rotate(-7deg); } 75% { transform: rotate(7deg); } }
+@keyframes dance { 0%, 100% { transform: rotate(-10deg) translateY(0); } 50% { transform: rotate(10deg) translateY(-6px); } }
+@media (prefers-reduced-motion: reduce) { .av *, .floater, .confetti { animation: none !important; } }
 .overlay { position: absolute; inset: 0; display: grid; place-items: center; background: rgba(251,246,236,.92); border-radius: var(--r); padding: 18px; overflow: auto; }
 .panel { width: min(560px, 100%); display: grid; gap: 12px; }
 .panel h2 { margin: 0; text-align: center; }
@@ -117,7 +163,7 @@ input:focus, textarea:focus, select:focus { border-color: var(--ink); }
 #chat .m.secret { background: var(--goodbg); border-radius: 6px; padding: 0 4px; }
 #chat .s { font-weight: 700; }
 #chat .s.correct { color: var(--good); } #chat .s.close { color: var(--warn); } #chat .s.warn, #chat .s.leave { color: var(--accent); }
-#chat .s.join { color: var(--blue); } #chat .s.round, #chat .s.reveal { color: var(--ink); } #chat .s.draw, #chat .s.info { color: var(--muted); }
+#chat .s.join { color: var(--blue); } #chat .s.like { color: #d4891a; } #chat .s.dislike { color: #9a6b5b; } #chat .s.round, #chat .s.reveal { color: var(--ink); } #chat .s.draw, #chat .s.info { color: var(--muted); }
 #chatform { padding: 8px; border-top: 2px dashed var(--line); }
 
 @media (max-width: 1280px) {
@@ -166,7 +212,7 @@ input:focus, textarea:focus, select:focus { border-color: var(--ink); }
 
 @media (max-width: 600px) {
   .pl { grid-template-columns: 28px minmax(0, 1fr) auto; gap: 5px; padding: 5px 4px; }
-  .pl svg { width: 28px; height: 28px; }
+  .pl svg { width: 30px; height: 32px; }
   .pl .rank { display: none; }
   .pl .sc { white-space: nowrap; }
   .tagai { font-size: 9px; padding: 0 3px; margin-left: 2px; }
@@ -191,10 +237,8 @@ input:focus, textarea:focus, select:focus { border-color: var(--ink); }
     <div class="tag">draw it. guess it. humans &amp; machines welcome.</div>
     <div class="card homecard">
       <div class="avatarpick">
-        <button id="colPrev">‹</button>
-        <div id="avatarBig"></div>
-        <button id="colNext">›</button>
-        <button id="facePick" title="change face">☺</button>
+        <div id="avatarBig" title="Click me for a random critter"></div>
+        <div class="parts" id="parts"></div>
       </div>
       <input id="name" type="text" maxlength="20" placeholder="Your name" autocomplete="off">
       <div id="joinCodeRow" class="hidden"><button class="primary" id="joinInvite" style="width:100%">Join room <span id="inviteCode"></span></button></div>
@@ -227,7 +271,13 @@ input:focus, textarea:focus, select:focus { border-color: var(--ink); }
     <div id="players" class="card"></div>
     <div id="stage">
       <div id="canvaswrap">
-        <canvas id="board" width="800" height="600"></canvas>
+        <div id="boardbox">
+          <canvas id="board" width="800" height="600"></canvas>
+          <div id="votebar" class="hidden">
+            <button id="vUp" title="Like this drawing">👍 <b id="vUpN">0</b></button>
+            <button id="vDown" title="Not feeling it">👎 <b id="vDownN">0</b></button>
+          </div>
+        </div>
         <div id="ov" class="overlay hidden"></div>
       </div>
       <div id="tools" class="card off">
@@ -249,9 +299,10 @@ input:focus, textarea:focus, select:focus { border-color: var(--ink); }
   </div>
 </section>
 
+<script src="/avatar.js"></script>
 <script>
 const $ = (s) => document.querySelector(s);
-const COLORS = ["#e85d4a", "#f0a030", "#e8c930", "#5cb85c", "#3fb8af", "#4a90d9", "#8e6bd9", "#d96bb5", "#7a5c3e", "#555555"];
+const COLORS = Avatar.COLORS;
 const PALETTE = ["#ffffff","#c1c1c1","#ef130b","#ff7100","#ffe400","#00cc00","#00b2ff","#231fd3","#a300ba","#d37caa","#a0522d",
                  "#000000","#4c4c4c","#740b07","#c23800","#e8a200","#005510","#00569e","#0e0865","#550069","#a75574","#63300d"];
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
@@ -259,42 +310,45 @@ const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&l
 // ---------- logo ----------
 $("#logo").innerHTML = [..."squiggle"].map((c, i) => `<span style="--rot:${(i % 2 ? 1 : -1) * (2 + (i * 7) % 5)}deg;--c:${COLORS[i % 8]}">${c}</span>`).join("");
 
-// ---------- avatars (original: blob + eyes + mouth) ----------
-function face(color, f, size = 40) {
-  const eyes = [
-    `<circle cx="14" cy="17" r="2.6"/><circle cx="26" cy="17" r="2.6"/>`,
-    `<circle cx="14" cy="17" r="4" fill="#fff"/><circle cx="26" cy="17" r="4" fill="#fff"/><circle cx="15" cy="18" r="2"/><circle cx="27" cy="18" r="2"/>`,
-    `<path d="M11 17h6M23 17h6" stroke="#2b2620" stroke-width="2.2" stroke-linecap="round"/>`,
-    `<path d="M11 18q3-4 6 0M23 18q3-4 6 0" stroke="#2b2620" stroke-width="2.2" fill="none" stroke-linecap="round"/>`,
-  ][f % 4];
-  const mouth = [
-    `<path d="M13 25q7 6 14 0" stroke="#2b2620" stroke-width="2.4" fill="none" stroke-linecap="round"/>`,
-    `<ellipse cx="20" cy="27" rx="4" ry="3.2" fill="#2b2620"/>`,
-    `<path d="M15 27h10" stroke="#2b2620" stroke-width="2.4" stroke-linecap="round"/>`,
-    `<path d="M14 26q5 3 12-2" stroke="#2b2620" stroke-width="2.4" fill="none" stroke-linecap="round"/>`,
-  ][Math.floor(f / 2) % 4];
-  return `<svg width="${size}" height="${size}" viewBox="0 0 40 40"><path d="M20 3c9 0 17 6 17 16s-6 18-17 18S3 30 3 20 10 3 20 3z" fill="${color}" stroke="#2b2620" stroke-width="2"/><g fill="#2b2620">${eyes}</g>${mouth}</svg>`;
-}
+// ---------- avatars (public/avatar.js) ----------
+const face = (p, size = 40, mood = "") => Avatar.render(p, size, mood);
 
 // ---------- home ----------
 const prefs = JSON.parse(localStorage.getItem("squiggle") || "{}");
-let myColor = prefs.color ?? Math.floor(Math.random() * COLORS.length);
-let myFace = prefs.face ?? Math.floor(Math.random() * 8);
+let myColor = Number.isInteger(prefs.color) ? prefs.color % COLORS.length : Math.floor(Math.random() * COLORS.length);
+let myAvatar = prefs.avatar && typeof prefs.avatar === "object" ? prefs.avatar : Avatar.random();
 $("#name").value = prefs.name ?? "";
-const drawAvatar = () => ($("#avatarBig").innerHTML = face(COLORS[myColor], myFace, 84));
-drawAvatar();
-$("#colPrev").onclick = () => { myColor = (myColor + COLORS.length - 1) % COLORS.length; drawAvatar(); };
-$("#colNext").onclick = () => { myColor = (myColor + 1) % COLORS.length; drawAvatar(); };
-$("#facePick").onclick = () => { myFace = (myFace + 1) % 8; drawAvatar(); };
+const drawAvatar = () => ($("#avatarBig").innerHTML = face({ color: COLORS[myColor], avatar: myAvatar, id: "me" }, 110, "happy"));
+const partLabel = (k) => (k === "color" ? "colour" : Avatar.NAMES[k][myAvatar[k]]);
+function drawParts() {
+  $("#parts").innerHTML = ["color", "body", "pattern", "eyes", "mouth", "hat"].map((k) =>
+    `<div class="chip"><button data-p="${k}" data-d="-1" aria-label="previous ${k}">‹</button><span>${partLabel(k)}</span><button data-p="${k}" data-d="1" aria-label="next ${k}">›</button></div>`).join("") +
+    `<div class="chip dice"><button id="dice" title="Randomise">🎲</button></div>`;
+}
+function randomise() {
+  myAvatar = Avatar.random(); myColor = Math.floor(Math.random() * COLORS.length);
+  drawAvatar(); drawParts();
+  const b = $("#avatarBig"); b.classList.remove("spin"); void b.offsetWidth; b.classList.add("spin");
+}
+$("#parts").onclick = (e) => {
+  const b = e.target.closest("button"); if (!b) return;
+  if (b.id === "dice") return randomise();
+  const k = b.dataset.p, d = +b.dataset.d;
+  if (k === "color") myColor = (myColor + d + COLORS.length) % COLORS.length;
+  else myAvatar[k] = (myAvatar[k] + d + Avatar.PARTS[k]) % Avatar.PARTS[k];
+  drawAvatar(); drawParts();
+};
+$("#avatarBig").onclick = randomise;
+drawAvatar(); drawParts();
 const inviteCode = new URLSearchParams(location.search).get("r");
 if (inviteCode) { $("#joinCodeRow").classList.remove("hidden"); $("#inviteCode").textContent = inviteCode.toUpperCase(); }
 
 let ws, S = null, clockOffset = 0, me = null, turnEnd = null, gameEnd = null;
 function connect(mode, code) {
   const name = $("#name").value.trim();
-  localStorage.setItem("squiggle", JSON.stringify({ name, color: myColor, face: myFace }));
+  localStorage.setItem("squiggle", JSON.stringify({ name, color: myColor, avatar: myAvatar }));
   ws = new WebSocket((location.protocol === "https:" ? "wss://" : "ws://") + location.host + "/ws");
-  ws.onopen = () => ws.send(JSON.stringify({ t: "join", mode, code, name, color: COLORS[myColor], face: myFace, spectate: $("#spectate").checked }));
+  ws.onopen = () => ws.send(JSON.stringify({ t: "join", mode, code, name, color: COLORS[myColor], avatar: myAvatar, spectate: $("#spectate").checked }));
   ws.onmessage = (e) => onMsg(JSON.parse(e.data));
   ws.onclose = () => { if (S) { sysMsg("Disconnected from server", "warn"); S = null; } };
 }
@@ -379,6 +433,44 @@ cv.addEventListener("pointermove", (e) => {
 const endStroke = () => (drawing = null);
 cv.addEventListener("pointerup", endStroke); cv.addEventListener("pointercancel", endStroke);
 
+// ---------- thumbs ----------
+function renderVotes() {
+  const bar = $("#votebar");
+  const show = S && S.phase === "drawing" && S.votes;
+  bar.classList.toggle("hidden", !show);
+  if (!show) return;
+  const mine = S.votes.mine ?? 0, isDrawer = S.drawerId === S.you;
+  $("#vUpN").textContent = S.votes.up; $("#vDownN").textContent = S.votes.down;
+  $("#vUp").classList.toggle("on", mine > 0); $("#vDown").classList.toggle("on", mine < 0);
+  $("#vUp").disabled = $("#vDown").disabled = isDrawer;
+  bar.title = isDrawer ? "What everyone thinks of your drawing" : "";
+}
+function floatThumb(v) {
+  const box = $("#boardbox"), f = document.createElement("div");
+  f.className = "floater"; f.textContent = v > 0 ? ["👍", "❤️", "✨", "🔥"][Math.floor(Math.random() * 4)] : ["👎", "🍅", "💤"][Math.floor(Math.random() * 3)];
+  f.style.right = 20 + Math.random() * 60 + "px"; f.style.bottom = "40px";
+  f.style.setProperty("--dx", (Math.random() * 80 - 40) + "px"); f.style.setProperty("--rot", (Math.random() * 60 - 30) + "deg");
+  box.appendChild(f); setTimeout(() => f.remove(), 1700);
+}
+const castVote = (v) => { if (!S?.votes) return; const nv = S.votes.mine === v ? 0 : v; S.votes.mine = nv; renderVotes(); send({ t: "vote", v: nv }); };
+$("#vUp").onclick = () => castVote(1);
+$("#vDown").onclick = () => castVote(-1);
+
+function confetti(el, n = 70) {
+  for (let i = 0; i < n; i++) {
+    const c = document.createElement("div");
+    c.className = "confetti";
+    c.style.left = Math.random() * 100 + "%";
+    c.style.background = COLORS[i % COLORS.length];
+    c.style.animationDuration = 1.8 + Math.random() * 2.2 + "s";
+    c.style.animationDelay = Math.random() * 0.8 + "s";
+    c.style.setProperty("--fall", el.clientHeight + 40 + "px");
+    c.style.setProperty("--spin", (Math.random() * 900 - 450) + "deg");
+    el.appendChild(c);
+    setTimeout(() => c.remove(), 5500);
+  }
+}
+
 // ---------- sound ----------
 let actx;
 function beep(f = 660, d = 0.12, type = "sine", v = 0.08) {
@@ -417,6 +509,10 @@ function onMsg(m) {
     case "clear": blank(); break;
     case "turnEnd": turnEnd = m; break;
     case "gameEnd": gameEnd = m; break;
+    case "votes":
+      if (S?.votes) { S.votes.up = m.up; S.votes.down = m.down; if (m.by === S.you) S.votes.mine = m.v; renderVotes(); }
+      if (m.v) { floatThumb(m.v); if (S?.drawerId === S?.you) beep(m.v > 0 ? 1040 : 300, .08, "triangle", .05); }
+      break;
   }
 }
 
@@ -433,7 +529,7 @@ $("#chatform").onsubmit = (e) => { e.preventDefault(); const v = $("#msg").value
 // ---------- render ----------
 const nameOf = (id) => S.players.find((p) => p.id === id)?.name ?? "?";
 function render() {
-  renderPlayers(); renderHint(); renderOverlay();
+  renderPlayers(); renderHint(); renderOverlay(); renderVotes();
   $("#roundlbl").textContent = S.phase === "lobby" ? "Lobby" : S.phase === "gameEnd" ? "Game over" : `Round ${S.round} of ${S.settings.rounds}`;
   $("#roomlbl").innerHTML = `${S.isPublic ? "public room" : "private room"} <b>${S.code}</b>${me?.spectator ? " · watching" : ""}`;
   $("#tools").classList.toggle("off", !canDraw());
@@ -449,7 +545,7 @@ function renderPlayers() {
     const ai = p.kind === "claude" ? `<span class="tagai">AI</span>` : p.kind === "simple" ? `<span class="tagai simple">BOT</span>` : p.kind === "agent" ? `<span class="tagai">AGENT</span>` : "";
     const cls = p.id === S.drawerId && S.phase !== "lobby" ? "drawing" : p.guessed ? "guessed" : "";
     return `<div class="pl ${cls}">
-      <div class="rank">#${i + 1}</div>${face(p.color, p.face)}
+      <div class="rank">#${i + 1}</div>${face(p, 44, p.id === S.drawerId && S.phase === "drawing" ? "drawing" : p.guessed ? "happy" : "")}
       <div><div class="nm">${esc(p.name)}${p.id === S.you ? " (you)" : ""}${ai}</div><div class="sc">${p.score} pts</div></div>
       <div class="badges">${p.id === S.hostId ? "👑" : ""}${p.id === S.drawerId && S.phase !== "lobby" ? "✏️" : ""}${p.guessed ? "✔" : ""}</div>
       ${host && p.id !== S.you ? `<button class="kick" data-kick="${p.id}">kick</button>` : ""}
@@ -498,18 +594,34 @@ function renderOverlay() {
     if (S.drawerId === S.you && S.choices) {
       show(`<div class="panel"><h2>Choose a word</h2><div class="choices">${S.choices.map((w) => `<button data-w="${esc(w)}">${esc(w)}</button>`).join("")}</div></div>`);
       ov.querySelectorAll("[data-w]").forEach((b) => (b.onclick = () => send({ t: "choose", word: b.dataset.w })));
-    } else show(`<div class="panel" style="text-align:center">${face(S.players.find((p) => p.id === S.drawerId)?.color ?? "#ccc", S.players.find((p) => p.id === S.drawerId)?.face ?? 0, 80)}<h2>${esc(nameOf(S.drawerId))} is choosing a word…</h2></div>`);
+    } else show(`<div class="panel" style="text-align:center">${face(S.players.find((p) => p.id === S.drawerId) ?? {}, 90, "drawing")}<h2>${esc(nameOf(S.drawerId))} is choosing a word…</h2></div>`);
     return;
   }
   if (S.phase === "turnEnd" && turnEnd) {
-    const r = turnEnd;
-    return show(`<div class="panel"><h2>The word was <u>${esc(r.word || "—")}</u></h2><div class="results">${[...r.results].sort((a, b) => b.gained - a.gained).map((x) =>
+    const r = turnEnd, v = r.votes || { up: 0, down: 0 };
+    const drawer = r.results.find((x) => x.drawer);
+    return show(`<div class="panel"><h2>The word was <u>${esc(r.word || "—")}</u></h2>
+      ${drawer && r.word ? `<p class="small" style="text-align:center;margin:0">${esc(drawer.name)}'s drawing got 👍 ${v.up} · 👎 ${v.down}</p>` : ""}
+      <div class="results">${[...r.results].sort((a, b) => b.gained - a.gained).map((x) =>
       `<div><span style="color:${x.color};font-weight:700">${esc(x.name)}${x.drawer ? " ✏️" : ""}</span><span class="${x.gained ? "plus" : "zero"}">+${x.gained}</span></div>`).join("")}</div></div>`);
   }
   if (S.phase === "gameEnd" && gameEnd) {
     const r = gameEnd.ranking, top = [r[1], r[0], r[2]];
-    return show(`<div class="panel"><h2>🏆 ${esc(r[0]?.name ?? "")} wins!</h2><div class="podium">${top.map((p, i) => p ? `<div class="step">${face(p.color, p.face, 56)}<div><b>${esc(p.name)}</b></div><div class="small">${p.score} pts</div><div class="block" style="height:${[70, 110, 50][i]}px">${[2, 1, 3][i]}</div></div>` : "").join("")}</div>
-      <div class="results">${r.slice(3).map((p, i) => `<div><span>#${i + 4} ${esc(p.name)}</span><span>${p.score}</span></div>`).join("")}</div></div>`);
+    const likes = (p) => `<span class="likes">👍 ${p.up ?? 0} · 👎 ${p.down ?? 0}</span>`;
+    const best = (k) => [...r].sort((a, b) => (b[k] ?? 0) - (a[k] ?? 0))[0];
+    const fav = best("up"), tom = best("down");
+    const awards = [
+      fav?.up ? `🎨 Crowd favourite: <span style="color:${fav.color}">${esc(fav.name)}</span> (👍 ${fav.up})` : "",
+      tom?.down ? `🍅 Most tomatoes: <span style="color:${tom.color}">${esc(tom.name)}</span> (👎 ${tom.down})` : "",
+    ].filter(Boolean);
+    const topScore = r[0]?.score ?? 0, winners = r.filter((p) => p.score === topScore);
+    const title = !topScore ? "Nobody scored. Rematch?" : winners.length > 1 ? `🤝 It's a tie: ${winners.map((p) => esc(p.name)).join(" & ")}!` : `🏆 ${esc(r[0].name)} wins!`;
+    show(`<div class="panel"><h2>${title}</h2>
+      <div class="podium">${top.map((p, i) => p ? `<div class="step">${face(p, i === 1 ? 72 : 58, "dance")}<div><b>${esc(p.name)}</b></div><div class="small">${p.score} pts</div>${likes(p)}<div class="block" style="height:${[70, 110, 50][i]}px">${[2, 1, 3][i]}</div></div>` : "").join("")}</div>
+      <div class="awards">${awards.length ? awards.map((a) => `<div>${a}</div>`).join("") : `<div class="small">No thumbs this game. Be a critic next time!</div>`}</div>
+      <div class="results">${r.slice(3).map((p, i) => `<div><span>#${i + 4} ${esc(p.name)}</span><span>${p.score} pts &nbsp; ${likes(p)}</span></div>`).join("")}</div></div>`);
+    if (!gameEnd.party) { gameEnd.party = true; setTimeout(() => confetti($("#canvaswrap")), 60); }
+    return;
   }
   ov.classList.add("hidden");
 }
